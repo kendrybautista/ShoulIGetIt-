@@ -9,17 +9,14 @@ import zlib from "node:zlib";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as db from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
   PORT = 3000,
-  SUPABASE_URL = "",
-  SUPABASE_ANON_KEY = "",
   ANTHROPIC_API_KEY = "",
   ANTHROPIC_MODEL = "claude-haiku-5-5",
   AMAZON_TAG = "",            // your Amazon Associates tracking ID, e.g. sigi-20
-  SUPABASE_SERVICE_ROLE_KEY = "", // optional, secret: lets people delete their own account
-  GOOGLE_SIGN_IN = "",        // "true" after you turn on Google in Supabase
   VAPID_PUBLIC_KEY = "",      // push notification keys (see README); generated for you if missing
   VAPID_PRIVATE_KEY = "",
   CONTACT_EMAIL = "sigi@example.com",
@@ -27,6 +24,9 @@ const {
   GO_UPC_API_KEY = "",        // optional, paid: go-upc.com
   BARCODELOOKUP_API_KEY = "", // optional, paid: barcodelookup.com
   REFRESH_MINUTES = "30",
+  ACCOUNTS_ENABLED = "",      // "true" turns sign-in on (needs DATABASE_URL). Off = guest-only app.
+  AI_GUEST_PER_HOUR = "15",   // Claude requests per person (by network address) per hour
+  AI_DAILY_CAP = "400",       // Claude requests per day for the whole app, to protect your API credit
 } = process.env;
 
 const UA = "SIGI recall checker (https://github.com/kendrybautista/sigi)";
@@ -35,7 +35,8 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render sits behind a proxy
 app.use(compression({ filter: (req, res) => req.path !== "/data/data.json" && compression.filter(req, res) }));
 const smallJson = express.json({ limit: "64kb" });
-app.use((req, res, next) => (req.path === "/api/identify" ? next() : smallJson(req, res, next))); // photos get a bigger limit on their own route
+const BIG_JSON = new Set(["/api/identify", "/api/read"]);
+app.use((req, res, next) => (BIG_JSON.has(req.path) ? next() : smallJson(req, res, next))); // photos get a bigger limit on their own route
 
 app.use((req, res, next) => {
   res.set({
@@ -202,6 +203,9 @@ const EXAMPLES = [
   [/caffeine|energy/i, "Energy drink"], [/seed/i, "Seed"], [/powder/i, "Powder (substance)"], [/fettuccine|alfredo|ravioli|lasagna/i, "Pasta"],
   [/snack|\bbars?\b/i, "Snack"], [/cuajada|curd|queso/i, "Curd"], [/fruit/i, "Fruit"], [/vegetable|produce/i, "Vegetable"],
   [/car seat|booster|child restraint/i, "Child safety seat"],
+  [/\bcribs?\b|infant bed/i, "Infant bed"], [/stroller|\bpram\b|pushchair|jogger/i, "Baby transport"],
+  [/bassinet|cradle|sleeper|rock\W{0,3}n\W{0,3}play/i, "Bassinet"], [/play ?yard|pack.?n.?play|pack and play|playpen/i, "Playpen"],
+  [/baby carrier|\bsling\b|baby wrap|ergobaby|bjorn/i, "Baby sling"], [/bouncer|baby swing|rocker/i, "Infant bouncer"],
   [/walker/i, "Baby walker"],
   [/\btoys?\b/i, "Toy"],
   [/high chair/i, "High chair"],
@@ -552,19 +556,20 @@ async function lookupProduct(code) {
   return p;
 }
 
-// Shared barcode memory in Supabase (needs SUPABASE_SERVICE_ROLE_KEY): every barcode SiGi identifies,
+// Shared barcode memory in the database: every barcode SiGi identifies,
 // and every name people give an unknown barcode, so the next scan anywhere finds it instantly.
 async function barcodeCacheGet(code) {
-  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL) return null;
+  if (!db.dbReady) return null;
   try {
-    const rows = await sbAdmin(`barcode_products?code=eq.${code}&select=name,brand,category,image,kind,source&limit=1`);
-    return rows?.[0]?.name ? { ...rows[0], cached: true } : null;
+    const rows = await db.q("select name, brand, category, image, kind, source from barcode_products where code = $1", [code]);
+    return rows[0]?.name ? { ...rows[0], cached: true } : null;
   } catch (e) { return null; }
 }
 async function barcodeCacheSet(code, p) {
-  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL || !p?.name) return;
-  await sbAdmin("barcode_products?on_conflict=code", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify([{ code, name: p.name.slice(0, 160), brand: (p.brand || "").slice(0, 80), category: (p.category || "").slice(0, 80), image: (p.image || "").slice(0, 500), kind: p.kind || "product", source: p.source || "", updated_at: new Date().toISOString() }]) });
+  if (!db.dbReady || !p?.name) return;
+  await db.q(`insert into barcode_products (code, name, brand, category, image, kind, source, updated_at) values ($1, $2, $3, $4, $5, $6, $7, now())
+    on conflict (code) do update set name = excluded.name, brand = excluded.brand, category = excluded.category, image = excluded.image, kind = excluded.kind, source = excluded.source, updated_at = now()`,
+    [code, p.name.slice(0, 160), (p.brand || "").slice(0, 80), (p.category || "").slice(0, 80), (p.image || "").slice(0, 500), p.kind || "product", p.source || ""]);
 }
 
 const cleanBrand = (b) => String(b || "").replace(/\b(inc|llc|ltd|co|corp|corporation|company|brands?|usa|us)\b\.?/gi, "").replace(/[^\p{L}\p{N} &'-]/gu, " ").replace(/\s+/g, " ").trim();
@@ -640,8 +645,8 @@ app.post("/api/product/:code/name", async (req, res) => {
   const code = String(req.params.code || "").replace(/\D/g, "");
   const name = String(req.body?.name || "").replace(/\s+/g, " ").trim().slice(0, 160), brand = String(req.body?.brand || "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (code.length < 8 || code.length > 14 || name.length < 2) return res.status(400).json({ error: "Give the product a name." });
-  if (!SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: "saved-locally" });
-  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
+  if (!db.dbReady) return res.status(503).json({ error: "saved-locally" });
+  const user = await db.userFromReq(req).catch(() => null);
   if (!user?.id) return res.status(401).json({ error: "saved-locally" });
   if (!nameLimit(user.id)) return res.status(429).json({ error: "That's a lot of names for one hour. Try again later." });
   const existing = await barcodeCacheGet(code);
@@ -654,11 +659,6 @@ app.post("/api/product/:code/name", async (req, res) => {
 // ---------------------------------------------------------------------------
 // Claude (signed-in users only, so strangers can't spend your API credit)
 const aiLimit = limiter(40);
-async function supabaseUser(token) {
-  if (!token || !SUPABASE_URL) return null;
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(6000) });
-  return r.ok ? r.json() : null;
-}
 async function claude(prompt, maxTokens = 900) { // prompt: text, or an array of content blocks (text + image)
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -675,11 +675,16 @@ async function claude(prompt, maxTokens = 900) { // prompt: text, or an array of
   const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }
+const aiGuestLimit = limiter(+AI_GUEST_PER_HOUR || 15);
+const aiDay = { day: "", n: 0 };
 async function aiGate(req, res) {
   if (!ANTHROPIC_API_KEY) { res.status(503).json({ error: "Claude is turned off on this server." }); return false; }
-  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
-  if (!user?.id) { res.status(401).json({ error: "Sign in to use Claude features." }); return false; }
-  if (!aiLimit(user.id)) { res.status(429).json({ error: "Too many Claude requests this hour. Try again later." }); return false; }
+  const user = await db.userFromReq(req).catch(() => null);
+  const ok = user?.id ? aiLimit(user.id) : aiGuestLimit("ip:" + req.ip);
+  if (!ok) { res.status(429).json({ error: "Too many Claude requests this hour. Try again later." }); return false; }
+  const today = new Date().toISOString().slice(0, 10);
+  if (aiDay.day !== today) Object.assign(aiDay, { day: today, n: 0 });
+  if (++aiDay.n > (+AI_DAILY_CAP || 400)) { res.status(429).json({ error: "SiGi's Claude features are resting until tomorrow. Everything else still works." }); return false; }
   return true;
 }
 // general endpoint: the app sends the task; the server adds the safety rules
@@ -690,6 +695,27 @@ app.post("/api/ai", async (req, res) => {
   try { res.json(await claude(prompt)); }
   catch (e) { console.error("ai failed", e.message); res.status(502).json({ error: "Claude couldn't finish that. Try again in a moment." }); }
 });
+// read a resale listing or a receipt / order email (text or a photo) and pull out the products
+const READ_PROMPTS = {
+  listing: `This is a used-item listing (Facebook Marketplace, Craigslist, OfferUp, a yard sale sign, or similar). Pull out what is being sold.
+Return {"item":"brand + product + model as a shopper would search it, e.g. Fisher-Price Rock 'n Play Sleeper","brand":"","model":"model number if visible, else empty","category":"one of: car seat, crib, bassinet, inclined sleeper, crib bumper, stroller, high chair, play yard, baby carrier, baby walker, bouncer, swing, toy, dresser, helmet, e-bike, space heater, other","price":"e.g. $20 or empty","year":"year made or age if stated, else empty","flags":["short notes on anything risky the listing reveals, e.g. drop-side, missing parts, no label, been in a crash, very old"]}`,
+  receipt: `This is a store receipt, an online order confirmation (Amazon, Walmart, Target...) or an order email. List the physical products bought. Expand store abbreviations into normal product names when you can (e.g. "GV WHL MLK" -> "Great Value Whole Milk"). Skip tax, fees, bags, discounts, gift cards, shipping and services.
+Return {"items":[{"name":"brand + product as you would search it","brand":"brand or empty","kind":"food or product"}]}`,
+};
+app.post("/api/read", express.json({ limit: "3mb" }), async (req, res) => {
+  const kind = req.body?.kind === "receipt" ? "receipt" : "listing";
+  const text = String(req.body?.text || "").slice(0, 8000).trim();
+  const m = String(req.body?.image || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!text && !m) return res.status(400).json({ error: kind === "receipt" ? "Paste the email or add a photo of the receipt." : "Paste the listing or add a screenshot." });
+  if (m && m[2].length > 2_800_000) return res.status(400).json({ error: "That photo is too big." });
+  if (!(await aiGate(req, res))) return;
+  const content = [];
+  if (m) content.push({ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } });
+  content.push({ type: "text", text: `${READ_PROMPTS[kind]}${text ? `\n\nThe text:\n"""${text}"""` : ""}\nIf you can't tell, use empty strings or an empty list. Never guess a brand that isn't shown.` });
+  try { res.json(await claude(content, 1200)); }
+  catch (e) { console.error("read failed", e.message); res.status(502).json({ error: "Claude couldn't read that. Try again, or type it in." }); }
+});
+
 // identify a product from a photo of its package (for barcodes no database knows)
 app.post("/api/identify", express.json({ limit: "3mb" }), async (req, res) => {
   if (!(await aiGate(req, res))) return;
@@ -737,7 +763,25 @@ app.get("/api/img", async (req, res) => {
   } catch (e) { res.status(404).end(); }
 });
 // a photo for any words ("baby walker", "Taylor Farms salad") when SiGi has no product picture
-app.get("/api/photo", (req, res) => res.set("Cache-Control", "public, max-age=86400").json({ url: photoFor(String(req.query.q || "").slice(0, 200), "Home appliance") }));
+// photos not in the built-in list are looked up on Wikipedia once, then remembered
+const WIKI_PHOTO = new Map();
+async function wikiPhoto(title) {
+  if (WIKI_PHOTO.has(title)) return WIKI_PHOTO.get(title);
+  let url = "";
+  try {
+    const d = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=500&redirects=1&titles=${encodeURIComponent(title)}`, 8000);
+    url = Object.values(d?.query?.pages || {})[0]?.thumbnail?.source || "";
+  } catch (e) { /* try again next time */ return ""; }
+  WIKI_PHOTO.set(title, url);
+  return url;
+}
+app.get("/api/photo", async (req, res) => {
+  const q = String(req.query.q || "").slice(0, 200);
+  const hit = EXAMPLES.find(([re]) => re.test(q));
+  let url = hit ? PHOTOS[hit[1]] || (await wikiPhoto(hit[1])) : "";
+  if (!url) url = photoFor(q, "Home appliance");
+  res.set("Cache-Control", url ? "public, max-age=86400" : "no-cache").json({ url });
+});
 
 // ---------------------------------------------------------------------------
 // push notifications (Web Push with VAPID; the message itself is fetched by the
@@ -796,12 +840,6 @@ self.addEventListener('notificationclick', e => { e.notification.close(); e.wait
 `);
 });
 
-// Supabase, as the server (service role): read who wants alerts and what they follow
-const sbAdmin = async (pathAndQuery, init = {}) => {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, { ...init, headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(init.headers || {}) }, signal: AbortSignal.timeout(15_000) });
-  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 120)}`);
-  return r.status === 204 ? null : r.json().catch(() => null);
-};
 const STOPW = new Set("the and for with of a an in on to by from inc llc co ltd corp company brands brand foods food usa us recall recalls recalled due".split(" "));
 const words = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length > 1 && !STOPW.has(w));
 function matchItem(it, r) {
@@ -815,21 +853,18 @@ function matchItem(it, r) {
 const ALLERGENS = { milk: /milk|dairy/i, eggs: /\begg/i, peanuts: /peanut/i, treenuts: /tree nut|almond|cashew|walnut|pecan|pistachio|hazelnut/i, soy: /\bsoy/i, wheat: /wheat|gluten/i, fish: /\bfish\b|anchov|salmon|tuna|cod\b/i, shellfish: /shellfish|shrimp|crab|lobster/i, sesame: /sesame/i };
 let notifyBusy = false;
 async function notifyUsers() {
-  if (notifyBusy || !SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL || !VAPID || !LIVE.data) return;
+  if (notifyBusy || !db.dbReady || !VAPID || !LIVE.data) return;
   notifyBusy = true;
   try {
-    const subs = await sbAdmin("push_subscriptions?select=user_id,endpoint");
+    const subs = await db.q("select user_id, endpoint from push_subscriptions");
     if (!subs?.length) return;
     const userIds = [...new Set(subs.map((s) => s.user_id))];
-    const inList = `(${userIds.join(",")})`;
-    const [items, sent] = await Promise.all([
-      sbAdmin(`watch_items?select=user_id,kind,label,q,brand,make,model,year,notify,status&user_id=in.${inList}`),
-      sbAdmin(`notifications_sent?select=user_id,recall_id&sent_at=gte.${new Date(Date.now() - 45 * 864e5).toISOString()}`),
+    const [items, sent, users] = await Promise.all([
+      db.q("select user_id, kind, label, q, brand, make, model, year, notify, status from watch_items where user_id = any($1::uuid[])", [userIds]),
+      db.q("select user_id, recall_id from notifications_sent where sent_at > now() - interval '45 days'"),
+      db.q("select id, meta from users where id = any($1::uuid[])", [userIds]), // state and allergens live in each account's settings
     ]);
-    const prefs = {};
-    for (const id of userIds) { // state and allergens live in each account's settings
-      try { const u = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, { headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } }).then((r) => r.json()); prefs[id] = u.user_metadata || {}; } catch (e) { prefs[id] = {}; }
-    }
+    const prefs = Object.fromEntries(users.map((u) => [u.id, u.meta || {}]));
     const done = new Set((sent || []).map((x) => `${x.user_id}|${x.recall_id}`));
     const fresh = LIVE.data.products.filter((r) => r.src !== "seat" && Date.now() - new Date(r.date + "T12:00:00") < 4 * 864e5);
     for (const uid of userIds) {
@@ -859,10 +894,10 @@ async function notifyUsers() {
       for (const s of subs.filter((x) => x.user_id === uid)) {
         for (const m of out) {
           const status = await pushTo(s, { title: m.title, body: clip(m.body, 170), url: `/#mine`, tag: m.r.id }).catch(() => 0);
-          if (status === 404 || status === 410) { await sbAdmin(`push_subscriptions?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE" }).catch(() => {}); break; }
+          if (status === 404 || status === 410) { await db.q("delete from push_subscriptions where endpoint = $1", [s.endpoint]).catch(() => {}); break; }
         }
       }
-      await sbAdmin("notifications_sent", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify(out.map((m) => ({ user_id: uid, recall_id: m.r.id }))) }).catch(() => {});
+      await db.q("insert into notifications_sent (user_id, recall_id) select $1, unnest($2::text[]) on conflict do nothing", [uid, out.map((m) => m.r.id)]).catch(() => {});
       console.log(`sent ${out.length} alert(s) to one account`);
     }
   } catch (e) { console.error("notify failed:", e.message); }
@@ -871,12 +906,12 @@ async function notifyUsers() {
 // "Send me a test alert"
 const testLimit = limiter(6);
 app.post("/api/push/test", async (req, res) => {
-  if (!VAPID || !SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: "Notifications need one more setting on the server (see the README)." });
-  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
+  if (!VAPID || !db.dbReady) return res.status(503).json({ error: "Notifications need one more setting on the server (see the README)." });
+  const user = await db.userFromReq(req).catch(() => null);
   if (!user?.id) return res.status(401).json({ error: "Sign in again, then try." });
   if (!testLimit(user.id)) return res.status(429).json({ error: "That's enough tests for now." });
   try {
-    const subs = await sbAdmin(`push_subscriptions?select=endpoint&user_id=eq.${user.id}`);
+    const subs = await db.q("select endpoint from push_subscriptions where user_id = $1", [user.id]);
     if (!subs?.length) return res.status(404).json({ error: "This device isn't signed up for alerts yet." });
     for (const s of subs) await pushTo(s, { title: "SiGi alerts are on", body: "This is a test. You'll get alerts like this when a recall matches your stuff or a company you follow.", url: "/#account", tag: "test" });
     res.json({ ok: true, devices: subs.length });
@@ -884,41 +919,40 @@ app.post("/api/push/test", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// delete my account (needs SUPABASE_SERVICE_ROLE_KEY; never sent to the browser)
-const deleteLimit = limiter(5);
-app.post("/api/account/delete", async (req, res) => {
-  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL) return res.status(503).json({ error: "Account deletion isn't turned on yet. Email the app owner to delete your account." });
-  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
-  if (!user?.id) return res.status(401).json({ error: "Sign in again, then try deleting your account." });
-  if (!deleteLimit(user.id)) return res.status(429).json({ error: "Too many tries. Wait a while and try again." });
-  try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${user.id}`, {
-      method: "DELETE", headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }, signal: AbortSignal.timeout(10_000),
-    });
-    if (!r.ok) throw new Error(`Supabase ${r.status}`);
-    res.json({ ok: true }); // the watch list and checks are removed with the account (ON DELETE CASCADE)
-  } catch (e) {
-    console.error("account delete failed", e.message);
-    res.status(502).json({ error: "Couldn't delete the account right now. Try again later." });
-  }
+// accounts, each person's list, alert devices (db.js) - only when ACCOUNTS_ENABLED=true
+const ACCOUNTS_ON = /^(1|true|yes|on)$/i.test(ACCOUNTS_ENABLED);
+if (ACCOUNTS_ON) db.mountAccountRoutes(app, limiter);
+
+// "I'm interested" taps for the store version and the family plan: counted in memory and written to the log
+const interest = { business: 0, family: 0 }, interestLimit = limiter(10);
+app.post("/api/interest", (req, res) => {
+  const plan = req.body?.plan === "family" ? "family" : "business";
+  if (!interestLimit("ip:" + req.ip)) return res.status(429).json({ error: "Got it already, thanks!" });
+  interest[plan]++;
+  const email = String(req.body?.email || "").trim().slice(0, 120), store = String(req.body?.store || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  console.log(`INTEREST ${plan} #${interest[plan]}${store ? ` store="${store}"` : ""}${/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? ` email=${email}` : ""}`);
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------
 app.get("/api/config", (req, res) => {
   res.json({
-    supabaseUrl: SUPABASE_URL,
-    supabaseAnonKey: SUPABASE_ANON_KEY,
+    accounts: ACCOUNTS_ON && db.dbReady,
+    accountsStarting: ACCOUNTS_ON && db.dbEnabled && !db.dbReady,
+    contactEmail: /@example\.com$/i.test(CONTACT_EMAIL) ? "" : CONTACT_EMAIL,
+    emailLinks: db.dbReady && db.emailEnabled,
     compareEnabled: Boolean(ANTHROPIC_API_KEY),
     aiEnabled: Boolean(ANTHROPIC_API_KEY),
-    sharedNames: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
-    googleSignIn: /^(1|true|yes)$/i.test(GOOGLE_SIGN_IN),
-    deleteEnabled: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
-    pushKey: VAPID && SUPABASE_SERVICE_ROLE_KEY ? VAPID.pub : "",
+    sharedNames: db.dbReady,
+    googleSignIn: false,
+    deleteEnabled: db.dbReady,
+    pushKey: VAPID && db.dbReady ? VAPID.pub : "",
     amazonTag: AMAZON_TAG,
     refreshMinutes: +REFRESH_MINUTES,
   });
 });
 app.get("/healthz", (req, res) => res.send("ok"));
+app.get("/api/db-status", (req, res) => res.json({ configured: db.dbEnabled, connected: db.dbReady, email: db.emailEnabled }));
 
 // ---------------------------------------------------------------------------
 // App versions. Upload a file named like "SiGi-v1.0.2.html" (or "SiGi v1.0.2.html")
@@ -957,4 +991,6 @@ app.use("/data", express.static(path.join(__dirname, "public", "data"), { maxAge
 app.use(express.static(PUBLIC, { maxAge: "10m", index: false }));
 app.get("*", (req, res) => sendApp(res, appVersions()[0]));
 
+if (ACCOUNTS_ON) { db.connect(); db.initDb(); } // connects in the background; sign-in turns on as soon as the database answers
+else console.log("Accounts are off (guest-only). Set ACCOUNTS_ENABLED=true and DATABASE_URL to turn sign-in on.");
 app.listen(PORT, () => console.log(`SiGi running on http://localhost:${PORT} (app version ${appVersions()[0]?.version || "index.html"})`));
