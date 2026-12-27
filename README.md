@@ -81,3 +81,46 @@ Refresh the recall data by hand with `npm run data` (needs Python 3).
 - **Vehicle recalls are by make, model and year, not VIN.** The app links to NHTSA's VIN lookup for an exact answer.
 
 SIGI is not affiliated with the CPSC, FDA or NHTSA.
+
+## Updating the app (versions)
+
+The app is one file named with its version, for example `public/SiGi-v1.0.1.html`.
+
+1. Upload the new file (for example `SiGi-v1.0.2.html`) into the `public` folder on GitHub.
+2. Commit. Render redeploys, and the server runs the highest version number it finds.
+3. Keep the older files. Each stays reachable at `/v/1.0.1` (and so on), so you can roll back by deleting the newest file.
+
+People who have SiGi open see a "new version is ready" bar within about 10 minutes. The version number shows in the Account tab, on the sign-in screen and in the browser tab.
+
+For developers: the page is built from `src/` with `node src/build.cjs` (bump `src/VERSION` first).
+
+## Sign-in setup (Supabase)
+
+SiGi supports email + password accounts, password reset by email, one-tap sign-in links and (optionally) Google.
+
+1. **Authentication → Sign In / Providers → Email**: on, with "Confirm email" on. Set the minimum password length to 8.
+2. **Authentication → URL Configuration**: Site URL = your Render address; add `https://YOUR-SITE.onrender.com/**` under Redirect URLs. Password-reset and sign-in emails send people here.
+3. **Authentication → Emails → SMTP Settings**: connect your own email sender before real users sign up (the built-in one only sends a few emails an hour).
+4. Optional, **Google sign-in**: turn on Google under Providers (it needs a client ID and secret from Google Cloud Console), then add `GOOGLE_SIGN_IN=true` in Render.
+5. Optional, **"Delete my account"**: add `SUPABASE_SERVICE_ROLE_KEY` in Render (Project Settings → API Keys → service_role / secret key). It stays on the server and is never sent to the browser. Without it, the button tells people to contact you.
+
+## Recall alerts (push notifications)
+
+Alerts reach a phone when a recall matches something in My stuff, a company the person follows, or one of their allergens.
+
+1. Run `supabase/schema.sql` again in the Supabase SQL Editor (it adds the alert tables and is safe to re-run).
+2. In Render, add `SUPABASE_SERVICE_ROLE_KEY` (the same secret key used for account deletion).
+3. Open your Render logs once after deploying. The server prints `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`; add both in Render > Environment so alerts keep working after restarts. Optional: set `CONTACT_EMAIL` to your email.
+4. Render's free plan sleeps after 15 minutes, and a sleeping server can't send alerts. A free pinger such as cron-job.org or UptimeRobot calling `https://YOUR-SITE.onrender.com/healthz` every 10 minutes keeps it awake (one free service fits inside Render's monthly free hours).
+
+On iPhone, alerts work only after SiGi is added to the Home Screen (Share > Add to Home Screen) and opened from there.
+
+## Barcode matching
+
+SiGi tries these in order until one knows the barcode: its own shared barcode memory (the `barcode_products` table), Open Food Facts, Open Products Facts, Open Beauty Facts, Open Pet Food Facts, USDA FoodData Central, UPCitemdb, Go-UPC, Barcode Lookup, then FDA drug labels. Every barcode it identifies is saved to `barcode_products`, so the next scan is instant and works for everyone.
+
+- **Run `supabase/schema.sql` again** in Supabase (SQL Editor, paste, Run). It is safe to re-run; it adds the `barcode_products` table.
+- **Add `FDC_API_KEY`** in Render, under Environment. It's free from fdc.nal.usda.gov/api-key-signup and covers most branded US groceries.
+- **Shared names need `SUPABASE_SERVICE_ROLE_KEY`.** Without it, names people type are saved on their own phone only.
+- **Photo identification needs `ANTHROPIC_API_KEY`** and a signed-in user.
+- `GO_UPC_API_KEY` and `BARCODELOOKUP_API_KEY` are optional paid databases for near-complete coverage.

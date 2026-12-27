@@ -23,6 +23,9 @@ const {
   VAPID_PUBLIC_KEY = "",      // push notification keys (see README); generated for you if missing
   VAPID_PRIVATE_KEY = "",
   CONTACT_EMAIL = "sigi@example.com",
+  FDC_API_KEY = "",           // free USDA FoodData Central key (api.data.gov): ~400,000 branded foods by barcode
+  GO_UPC_API_KEY = "",        // optional, paid: go-upc.com
+  BARCODELOOKUP_API_KEY = "", // optional, paid: barcodelookup.com
   REFRESH_MINUTES = "30",
 } = process.env;
 
@@ -31,7 +34,8 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render sits behind a proxy
 app.use(compression({ filter: (req, res) => req.path !== "/data/data.json" && compression.filter(req, res) }));
-app.use(express.json({ limit: "64kb" }));
+const smallJson = express.json({ limit: "64kb" });
+app.use((req, res, next) => (req.path === "/api/identify" ? next() : smallJson(req, res, next))); // photos get a bigger limit on their own route
 
 app.use((req, res, next) => {
   res.set({
@@ -499,6 +503,26 @@ async function lookupProduct(code) {
     return { name: it.title, brand: it.brand || "", category: cat.split(">").pop().trim(), kind: /food|beverage|grocery/i.test(cat) ? "food" : /health|medic|vitamin|supplement|pharm/i.test(cat) ? "drug" : "product",
       image: (it.images || []).find((u) => /^https:/.test(u)) || "", source: "upcitemdb" };
   };
+  const fdc = async () => {   // USDA's database of branded foods lists each product's barcode
+    if (!FDC_API_KEY) return null;
+    const d = await getJson(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${FDC_API_KEY}&query=${code.replace(/^0+/, "")}&dataType=Branded&pageSize=5`, 7000);
+    const f = (d.foods || []).find((x) => String(x.gtinUpc || "").replace(/^0+/, "") === code.replace(/^0+/, ""));
+    if (!f) return null;
+    const tc = (t) => String(t || "").toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    return { name: tc(f.description), brand: tc(f.brandName || f.brandOwner), category: f.brandedFoodCategory || "Food", kind: "food", image: "", source: "usda" };
+  };
+  const goUpc = async () => {
+    if (!GO_UPC_API_KEY) return null;
+    const d = await getJson(`https://go-upc.com/api/v1/code/${code}?key=${GO_UPC_API_KEY}`, 7000);
+    const p = d?.product; if (!p?.name) return null;
+    return { name: p.name, brand: p.brand || "", category: p.category || "", kind: /food|beverage|grocery/i.test(p.category || "") ? "food" : "product", image: p.imageUrl || "", source: "go-upc" };
+  };
+  const barcodeLookup = async () => {
+    if (!BARCODELOOKUP_API_KEY) return null;
+    const d = await getJson(`https://api.barcodelookup.com/v3/products?barcode=${code}&formatted=y&key=${BARCODELOOKUP_API_KEY}`, 7000);
+    const p = d?.products?.[0]; if (!p?.title) return null;
+    return { name: p.title, brand: p.brand || p.manufacturer || "", category: (p.category || "").split(">").pop().trim(), kind: /food|beverage|grocery/i.test(p.category || "") ? "food" : "product", image: (p.images || [])[0] || "", source: "barcodelookup" };
+  };
   const fdaLabel = async () => { // over-the-counter medicines carry their barcode in the FDA drug label
     for (const c of [code.padStart(13, "0"), code.replace(/^0+/, "").padStart(12, "0"), code]) {
       try {
@@ -509,9 +533,13 @@ async function lookupProduct(code) {
     }
     return null;
   };
-  // take the first source that names the product, then fill gaps (brand, picture) from the others
+  // 1) anything SiGi has already identified (from any source, or named by a person) is saved for good
+  const saved = await barcodeCacheGet(code);
+  if (saved) return saved;
+  // 2) free databases first, then paid ones if a key is set; fill gaps (brand, picture) from the others
   const found = [];
-  for (const src of [facts("world.openfoodfacts.org", "food"), facts("world.openproductsfacts.org", "product"), upcItemDb, fdaLabel]) {
+  for (const src of [facts("world.openfoodfacts.org", "food"), facts("world.openproductsfacts.org", "product"), facts("world.openbeautyfacts.org", "product"),
+    facts("world.openpetfoodfacts.org", "food"), fdc, upcItemDb, goUpc, barcodeLookup, fdaLabel]) {
     try { const v = await src(); if (v) found.push(v); } catch (e) { /* next source */ }
     if (found[0]?.brand && found[0]?.image) break;
   }
@@ -520,7 +548,23 @@ async function lookupProduct(code) {
   for (const f of found.slice(1)) { p.brand ||= f.brand; p.image ||= f.image; p.category ||= f.category; if (f.kind === "drug") p.kind = "drug"; }
   if (/\b(tablets?|caplets?|capsules?|gelcaps?|\d+\s?mg|pain reliever|medicine|antacid|allergy relief|vitamins?|supplement|cough|ibuprofen|acetaminophen|aspirin)\b/i.test(`${p.name} ${p.category}`)) p.kind = "drug";
   if (!p.brand) p.brand = (p.name.match(/^[A-Z][\w'&-]+/) || [""])[0]; // e.g. "Tylenol Extra Strength" -> Tylenol
+  barcodeCacheSet(code, p).catch(() => {});
   return p;
+}
+
+// Shared barcode memory in Supabase (needs SUPABASE_SERVICE_ROLE_KEY): every barcode SiGi identifies,
+// and every name people give an unknown barcode, so the next scan anywhere finds it instantly.
+async function barcodeCacheGet(code) {
+  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL) return null;
+  try {
+    const rows = await sbAdmin(`barcode_products?code=eq.${code}&select=name,brand,category,image,kind,source&limit=1`);
+    return rows?.[0]?.name ? { ...rows[0], cached: true } : null;
+  } catch (e) { return null; }
+}
+async function barcodeCacheSet(code, p) {
+  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL || !p?.name) return;
+  await sbAdmin("barcode_products?on_conflict=code", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify([{ code, name: p.name.slice(0, 160), brand: (p.brand || "").slice(0, 80), category: (p.category || "").slice(0, 80), image: (p.image || "").slice(0, 500), kind: p.kind || "product", source: p.source || "", updated_at: new Date().toISOString() }]) });
 }
 
 const cleanBrand = (b) => String(b || "").replace(/\b(inc|llc|ltd|co|corp|corporation|company|brands?|usa|us)\b\.?/gi, "").replace(/[^\p{L}\p{N} &'-]/gu, " ").replace(/\s+/g, " ").trim();
@@ -590,6 +634,23 @@ app.get("/api/product/:code", async (req, res) => {
   res.set("Cache-Control", "private, max-age=1800").json(value);
 });
 
+// a person names a barcode SiGi couldn't identify (signed in, so names can't be spammed anonymously)
+const nameLimit = limiter(30);
+app.post("/api/product/:code/name", async (req, res) => {
+  const code = String(req.params.code || "").replace(/\D/g, "");
+  const name = String(req.body?.name || "").replace(/\s+/g, " ").trim().slice(0, 160), brand = String(req.body?.brand || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (code.length < 8 || code.length > 14 || name.length < 2) return res.status(400).json({ error: "Give the product a name." });
+  if (!SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: "saved-locally" });
+  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
+  if (!user?.id) return res.status(401).json({ error: "saved-locally" });
+  if (!nameLimit(user.id)) return res.status(429).json({ error: "That's a lot of names for one hour. Try again later." });
+  const existing = await barcodeCacheGet(code);
+  if (existing && existing.source !== "community") return res.status(409).json({ error: "SiGi already knows this barcode.", product: existing });
+  const p = { name, brand, category: String(req.body?.category || "").slice(0, 80), kind: req.body?.kind === "food" ? "food" : "product", image: "", source: "community" };
+  try { await barcodeCacheSet(code, p); productCache.delete(code); if (brand) learnPrefix(code, brand); res.json({ ok: true, product: p }); }
+  catch (e) { res.status(502).json({ error: "Couldn't save the name. Try again." }); }
+});
+
 // ---------------------------------------------------------------------------
 // Claude (signed-in users only, so strangers can't spend your API credit)
 const aiLimit = limiter(40);
@@ -598,7 +659,7 @@ async function supabaseUser(token) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(6000) });
   return r.ok ? r.json() : null;
 }
-async function claude(prompt, maxTokens = 900) {
+async function claude(prompt, maxTokens = 900) { // prompt: text, or an array of content blocks (text + image)
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
@@ -629,6 +690,20 @@ app.post("/api/ai", async (req, res) => {
   try { res.json(await claude(prompt)); }
   catch (e) { console.error("ai failed", e.message); res.status(502).json({ error: "Claude couldn't finish that. Try again in a moment." }); }
 });
+// identify a product from a photo of its package (for barcodes no database knows)
+app.post("/api/identify", express.json({ limit: "3mb" }), async (req, res) => {
+  if (!(await aiGate(req, res))) return;
+  const m = String(req.body?.image || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m || m[2].length > 2_800_000) return res.status(400).json({ error: "Send a photo of the front of the package." });
+  try {
+    const out = await claude([
+      { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } },
+      { type: "text", text: 'This is a photo of a product a shopper scanned. Identify it from the packaging. Return {"brand":"brand name as printed","name":"product name with size or model if visible","category":"short category like Snack crackers or Space heater","kind":"food"|"product","confidence":"high"|"medium"|"low"}. If you can\'t tell what it is, use confidence "low" and leave name empty. Never guess a brand that isn\'t visible.' },
+    ], 300);
+    res.json(out);
+  } catch (e) { console.error("identify failed", e.message); res.status(502).json({ error: "Couldn't read that photo. Try again with the front of the package in good light." }); }
+});
+
 // kept for older versions of the app
 app.post("/api/compare", async (req, res) => {
   if (!(await aiGate(req, res))) return;
@@ -835,6 +910,7 @@ app.get("/api/config", (req, res) => {
     supabaseAnonKey: SUPABASE_ANON_KEY,
     compareEnabled: Boolean(ANTHROPIC_API_KEY),
     aiEnabled: Boolean(ANTHROPIC_API_KEY),
+    sharedNames: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
     googleSignIn: /^(1|true|yes)$/i.test(GOOGLE_SIGN_IN),
     deleteEnabled: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
     pushKey: VAPID && SUPABASE_SERVICE_ROLE_KEY ? VAPID.pub : "",
