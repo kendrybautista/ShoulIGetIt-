@@ -6,6 +6,7 @@ import express from "express";
 import compression from "compression";
 import fs from "node:fs";
 import zlib from "node:zlib";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +20,9 @@ const {
   AMAZON_TAG = "",            // your Amazon Associates tracking ID, e.g. sigi-20
   SUPABASE_SERVICE_ROLE_KEY = "", // optional, secret: lets people delete their own account
   GOOGLE_SIGN_IN = "",        // "true" after you turn on Google in Supabase
+  VAPID_PUBLIC_KEY = "",      // push notification keys (see README); generated for you if missing
+  VAPID_PRIVATE_KEY = "",
+  CONTACT_EMAIL = "sigi@example.com",
   REFRESH_MINUTES = "30",
 } = process.env;
 
@@ -162,24 +166,65 @@ const EXAMPLES = [
   [/cantaloupe|melon/i, "Cantaloupe"], [/strawberr/i, "Strawberry"], [/blueberr/i, "Blueberry"], [/berr/i, "Berry"], [/peach/i, "Peach"],
   [/apple sauce|applesauce/i, "Applesauce"], [/mango/i, "Mango"], [/avocado|guacamole/i, "Guacamole"], [/carrot/i, "Carrot"], [/mushroom/i, "Edible mushroom"],
   [/ice cream|frozen dessert/i, "Ice cream"], [/cheese/i, "Cheese"], [/yogurt|yoghurt/i, "Yogurt"], [/milk/i, "Milk"], [/butter\b/i, "Butter"], [/egg\b|eggs\b/i, "Egg as food"],
-  [/sausage|bratwurst|hot dog|frank/i, "Sausage"], [/jerky/i, "Jerky"], [/bacon/i, "Bacon"], [/ham\b/i, "Ham"], [/beef|burger|steak/i, "Beef"], [/pork/i, "Pork"],
+  [/sausage|bratwurst|hot dog|frank/i, "Sausage"], [/jerky/i, "Jerky"], [/bacon/i, "Bacon"], [/\bham\b/i, "Ham"], [/beef|burger|steak/i, "Beef"], [/pork/i, "Pork"],
   [/chicken|poultry|turkey/i, "Chicken as food"], [/salmon/i, "Salmon as food"], [/tuna/i, "Tuna as food"], [/shrimp|prawn/i, "Shrimp as food"], [/crab/i, "Crab meat"],
-  [/oyster|clam|mussel|scallop/i, "Oyster"], [/sprat|smoked fish|herring|fish/i, "Smoked fish"],
+  [/oyster|\bclams?\b|mussel|scallop/i, "Oyster"], [/sprat|smoked fish|herring|\bfish\b/i, "Smoked fish"],
   [/tortilla/i, "Tortilla"], [/bagel/i, "Bagel"], [/biscuit/i, "Biscuit (bread)"], [/muffin/i, "Muffin"], [/cookie/i, "Cookie"], [/cake/i, "Cake"], [/cracker/i, "Cracker (food)"],
-  [/bread|buns?\b|rolls?\b|hoagie|baguette/i, "Bread"], [/flour/i, "Flour"], [/pasta|noodle|macaroni|spaghetti/i, "Noodle"], [/rice\b/i, "Rice"], [/cereal|granola|oat/i, "Breakfast cereal"],
-  [/chocolate|cocoa/i, "Chocolate"], [/candy|gumm|lollipop|confection/i, "Candy"], [/chip|crisps/i, "Potato chip"], [/pretzel/i, "Pretzel"], [/popcorn/i, "Popcorn"],
-  [/peanut butter/i, "Peanut butter"], [/almond/i, "Almond"], [/cashew/i, "Cashew"], [/pistachio/i, "Pistachio"], [/walnut|pecan|nut\b|nuts\b|trail mix/i, "Nut (fruit)"],
+  [/bread|buns?\b|rolls?\b|hoagie|baguette/i, "Bread"], [/flour/i, "Flour"], [/pasta|noodle|macaroni|spaghetti/i, "Noodle"], [/\brice\b/i, "Rice"], [/cereal|granola|\boats?\b|oatmeal/i, "Breakfast cereal"],
+  [/chocolate|cocoa/i, "Chocolate"], [/candy|gumm|lollipop|confection/i, "Candy"], [/\bchips?\b|crisps/i, "Potato chip"], [/pretzel/i, "Pretzel"], [/popcorn/i, "Popcorn"],
+  [/peanut butter/i, "Peanut butter"], [/almond/i, "Almond"], [/cashew/i, "Cashew"], [/pistachio/i, "Pistachio"], [/walnut|pecan|\bnuts?\b|trail mix/i, "Nut (fruit)"],
   [/date powder|dates\b/i, "Date palm"], [/raisin|dried fruit/i, "Dried fruit"], [/honey/i, "Honey"], [/jam|jelly|preserve/i, "Fruit preserves"],
   [/relish|pickle/i, "Relish"], [/salsa/i, "Salsa (sauce)"], [/hummus/i, "Hummus"], [/sauce|dressing|ketchup|mayonnaise/i, "Sauce"], [/soup|broth/i, "Soup"],
-  [/spice|seasoning|cinnamon|pepper|paprika|cumin|turmeric|garlic powder/i, "Spice"], [/tea\b/i, "Tea"], [/coffee/i, "Coffee"], [/juice/i, "Juice"],
-  [/kombucha/i, "Kombucha"], [/water\b/i, "Bottled water"], [/soda|soft drink|energy drink|beverage|drink/i, "Soft drink"],
+  [/spice|seasoning|cinnamon|pepper|paprika|cumin|turmeric|garlic powder/i, "Spice"], [/\btea\b/i, "Tea"], [/coffee/i, "Coffee"], [/juice/i, "Juice"],
+  [/kombucha/i, "Kombucha"], [/\bwater\b/i, "Bottled water"], [/soda|soft drink|energy drink|beverage|drink/i, "Soft drink"],
   [/supplement|capsule|tablet|vitamin|enhancement|weight loss/i, "Dietary supplement"], [/tofu/i, "Tofu"], [/dumpling/i, "Dumpling"], [/sandwich|wrap\b/i, "Sandwich"],
   [/pizza/i, "Pizza"], [/burrito|taco|enchilada|tamale/i, "Burrito"], [/frozen (meal|entree|dinner)|meal kit|entree/i, "TV dinner"], [/nopal|cactus/i, "Nopal"],
   [/pet food|dog food|cat food|animal feed|treats for dogs/i, "Pet food"],
   [/pico de gallo/i, "Pico de gallo"], [/mole\b/i, "Mole (sauce)"], [/seitan|wheat gluten/i, "Wheat gluten (food)"], [/baba gh?anou/i, "Baba ghanoush"],
   [/caffeine|energy/i, "Energy drink"], [/seed/i, "Seed"], [/powder/i, "Powder (substance)"], [/fettuccine|alfredo|ravioli|lasagna/i, "Pasta"],
-  [/snack|bar\b|bars\b/i, "Snack"], [/cuajada|curd|queso/i, "Curd"], [/fruit/i, "Fruit"], [/vegetable|produce/i, "Vegetable"],
-  [/car seat|booster|child restraint/i, "Child safety seat"], [/stroller/i, "Baby transport"], [/crib|bassinet/i, "Infant bed"], [/helmet/i, "Bicycle helmet"],
+  [/snack|\bbars?\b/i, "Snack"], [/cuajada|curd|queso/i, "Curd"], [/fruit/i, "Fruit"], [/vegetable|produce/i, "Vegetable"],
+  [/car seat|booster|child restraint/i, "Child safety seat"],
+  [/walker/i, "Baby walker"],
+  [/\btoys?\b/i, "Toy"],
+  [/high chair/i, "High chair"],
+  [/baby monitor/i, "Baby monitor"],
+  [/toaster/i, "Toaster"],
+  [/dresser|chest of drawers/i, "Chest of drawers"],
+  [/television|\btv\b/i, "Television"],
+  [/laptop|notebook computer/i, "Laptop"],
+  [/bunk bed/i, "Bunk bed"],
+  [/bicycle|\bbike/i, "Bicycle"],
+  [/mower/i, "Lawn mower"],
+  [/pressure cooker|instant pot/i, "Pressure cooker"],
+  [/air fryer/i, "Air fryer"],
+  [/hair dryer|blow dryer/i, "Hair dryer"],
+  [/vacuum/i, "Vacuum cleaner"],
+  [/appliance/i, "Home appliance"],
+  [/headphone|earbud/i, "Headphones"],
+  [/kettle/i, "Kettle"],
+  [/coffee maker|coffeemaker|espresso/i, "Coffeemaker"],
+  [/refrigerator|fridge/i, "Refrigerator"],
+  [/smoke alarm|smoke detector|carbon monoxide alarm/i, "Smoke detector"],
+  [/candle/i, "Candle"],
+  [/plush|stuffed/i, "Stuffed toy"],
+  [/pacifier/i, "Pacifier"],
+  [/baby bottle/i, "Baby bottle"],
+  [/treadmill/i, "Treadmill"],
+  [/grill/i, "Barbecue grill"],
+  [/ladder/i, "Ladder"],
+  [/\bfan\b/i, "Mechanical fan"],
+  [/humidifier/i, "Humidifier"],
+  [/generator/i, "Engine-generator"],
+  [/mattress/i, "Mattress"],
+  [/swing/i, "Swing (seat)"],
+  [/dishwasher/i, "Dishwasher"],
+  [/washer|washing machine/i, "Washing machine"],
+  [/cosmetic|lotion|shampoo|makeup|sunscreen/i, "Cosmetics"],
+  [/jewelry|necklace|bracelet/i, "Jewellery"],
+  [/shirt|pajama|jacket|hoodie|clothing|apparel/i, "Clothing"],
+  [/tablet\b|ipad/i, "Tablet computer"],
+  [/phone\b|smartphone/i, "Mobile phone"],
+  [/furniture|chair|\btable\b|cabinet|bookcase/i, "Furniture"], [/stroller/i, "Baby transport"], [/crib|bassinet/i, "Infant bed"], [/helmet/i, "Bicycle helmet"],
   [/e-?bike|electric bicycle/i, "Electric bicycle"], [/scooter/i, "Motorized scooter"], [/heater/i, "Space heater"], [/power bank|battery pack/i, "Battery charger"],
 ];
 const WIKI = new Map(); // title -> image url ("" = none)
@@ -187,16 +232,16 @@ async function wikiImage(title) {
   if (WIKI.has(title)) return WIKI.get(title);
   try {
     const d = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, 8000);
-    const url = (d.thumbnail?.source || "").replace(/\/\d+px-/, "/480px-");
+    const url = (d.thumbnail?.source || "").replace(/\/\d+px-/, "/500px-").replace(/\?.*$/, "");
     WIKI.set(title, url);
   } catch (e) { WIKI.set(title, ""); }
   return WIKI.get(title);
 }
-async function loadExamplePictures() {
-  for (const [, title] of [...EXAMPLES, [null, "Food"]]) { if (!WIKI.has(title)) { await wikiImage(title); await new Promise((r) => setTimeout(r, 120)); } }
-  if (LIVE.data) publish(LIVE.data);
-  console.log(`example pictures ready: ${[...WIKI.values()].filter(Boolean).length} of ${WIKI.size}`);
-}
+// Example photos, looked up once and stored here so a cold start never waits on Wikipedia.
+// Wikimedia only serves certain widths (500px works; 480px is refused).
+const PHOTOS = {"Infant formula": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Infant_formula.jpg/500px-Infant_formula.jpg", "Baby food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/US_Navy_100201-N-2100S-082_ailors_from_the_Nimitz-class_aircraft_carrier_USS_Carl_Vinson_%28CVN_70%29_move_jars_of_baby_food_onto_an_aid_truck.jpg/500px-US_Navy_100201-N-2100S-082_ailors_from_the_Nimitz-class_aircraft_carrier_USS_Carl_Vinson_%28CVN_70%29_move_jars_of_baby_food_onto_an_aid_truck.jpg", "Sprouting": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Organic_mixed_beans_shoots.jpg/500px-Organic_mixed_beans_shoots.jpg", "Salad": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Salad_platter.jpg/500px-Salad_platter.jpg", "Spinach": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Spinacia_oleracea_Spinazie_bloeiend.jpg/500px-Spinacia_oleracea_Spinazie_bloeiend.jpg", "Kale": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Boerenkool.jpg/500px-Boerenkool.jpg", "Cucumber": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/ARS_cucumber.jpg/500px-ARS_cucumber.jpg", "Tomato": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Tomato_je.jpg/500px-Tomato_je.jpg", "Onion": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Mixed_onions.jpg/500px-Mixed_onions.jpg", "Celery": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Celery_1.jpg/500px-Celery_1.jpg", "Coriander": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Coriandrum_sativum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-193.jpg/500px-Coriandrum_sativum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-193.jpg", "Cantaloupe": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Meloen_vrucht_met_bloem.jpg/500px-Meloen_vrucht_met_bloem.jpg", "Strawberry": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg/500px-Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg", "Blueberry": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Blueberries.jpg/500px-Blueberries.jpg", "Berry": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Berberis_thunbergii_berries.jpg/500px-Berberis_thunbergii_berries.jpg", "Peach": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Illustration_Prunus_persica_clean_no_descr.jpg/500px-Illustration_Prunus_persica_clean_no_descr.jpg", "Applesauce": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Applesauce.jpg/500px-Applesauce.jpg", "Mango": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/500px-Mangos_-_single_and_halved.jpg", "Guacamole": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Guacamole_IMGP1271.jpg/500px-Guacamole_IMGP1271.jpg", "Carrot": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Vegetable-Carrot-Bundle-wStalks.jpg/500px-Vegetable-Carrot-Bundle-wStalks.jpg", "Edible mushroom": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Edible_fungi_in_basket_2009_G1_%28cropped%29.jpg/500px-Edible_fungi_in_basket_2009_G1_%28cropped%29.jpg", "Ice cream": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Vanilla_Ice_Cream_Cone_at_Camp_Manitoulin.jpg/500px-Vanilla_Ice_Cream_Cone_at_Camp_Manitoulin.jpg", "Cheese": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/International_cheese_platters.jpg/500px-International_cheese_platters.jpg", "Yogurt": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Joghurt.jpg/500px-Joghurt.jpg", "Milk": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Glass_of_Milk_%2833657535532%29.jpg/500px-Glass_of_Milk_%2833657535532%29.jpg", "Butter": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/%C5%A0v%C3%A9dsk%C3%BD_kol%C3%A1%C4%8D_naruby_904_%28cropped%29.JPG/500px-%C5%A0v%C3%A9dsk%C3%BD_kol%C3%A1%C4%8D_naruby_904_%28cropped%29.JPG", "Egg as food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Huevo_frito.jpg/500px-Huevo_frito.jpg", "Sausage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Wurstplatte.jpg/500px-Wurstplatte.jpg", "Jerky": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Jerky_%281%29.jpg/500px-Jerky_%281%29.jpg", "Bacon": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Made20bacon.png/500px-Made20bacon.png", "Ham": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Ham_%284%29.jpg/500px-Ham_%284%29.jpg", "Beef": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Standing-rib-roast.jpg/500px-Standing-rib-roast.jpg", "Pork": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Schweinebauch-2.jpg/500px-Schweinebauch-2.jpg", "Chicken as food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Chickens_in_market.jpg/500px-Chickens_in_market.jpg", "Salmon as food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Sashimi_-_Maguro_Restaurant%2C_Bangna%2C_Bangkok_%2844856596864%29.jpg/500px-Sashimi_-_Maguro_Restaurant%2C_Bangna%2C_Bangkok_%2844856596864%29.jpg", "Tuna as food": "https://upload.wikimedia.org/wikipedia/commons/2/21/Tuna_assortment.png", "Shrimp as food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Spicy_fried_King_Prawns.jpg/500px-Spicy_fried_King_Prawns.jpg", "Crab meat": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Ristet_br%C3%B8d_med_krabbekl%C3%B8er_%284898535215%29.jpg/500px-Ristet_br%C3%B8d_med_krabbekl%C3%B8er_%284898535215%29.jpg", "Oyster": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Crassostrea_gigas_p1040848.jpg/500px-Crassostrea_gigas_p1040848.jpg", "Smoked fish": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Arbroath_Smokies_-_geograph.org.uk_-_481678.jpg/500px-Arbroath_Smokies_-_geograph.org.uk_-_481678.jpg", "Tortilla": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Stacks_of_corn_tortillas_and_flour_tortillas%2C_with_the_top_one_rolled%2C_side_view_%282%29.jpg/500px-Stacks_of_corn_tortillas_and_flour_tortillas%2C_with_the_top_one_rolled%2C_side_view_%282%29.jpg", "Bagel": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Bagel_with_sesame_3.jpg/500px-Bagel_with_sesame_3.jpg", "Biscuit (bread)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Loveless_Cafe_Biscuits.jpg/500px-Loveless_Cafe_Biscuits.jpg", "Muffin": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/NCI_Visuals_Food_Muffins.jpg/500px-NCI_Visuals_Food_Muffins.jpg", "Cookie": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/2ChocolateChipCookies.jpg/500px-2ChocolateChipCookies.jpg", "Cake": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Pound_layer_cake.jpg/500px-Pound_layer_cake.jpg", "Cracker (food)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Crackers_with_herring_and_garlic_sauce.jpg/500px-Crackers_with_herring_and_garlic_sauce.jpg", "Bread": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Korb_mit_Br%C3%B6tchen.JPG/500px-Korb_mit_Br%C3%B6tchen.JPG", "Flour": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Soy_powder.jpg/500px-Soy_powder.jpg", "Noodle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Dalian_Liaoning_China_Noodlemaker-01.jpg/500px-Dalian_Liaoning_China_Noodlemaker-01.jpg", "Rice": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg/500px-20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg", "Breakfast cereal": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/NCI_Visuals_Food_Meal_Breakfast.jpg/500px-NCI_Visuals_Food_Meal_Breakfast.jpg", "Chocolate": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Three_Bars_%281%29.jpg/500px-Three_Bars_%281%29.jpg", "Candy": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Candy_in_Damascus.jpg/500px-Candy_in_Damascus.jpg", "Potato chip": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Potato-Chips.jpg/500px-Potato-Chips.jpg", "Pretzel": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/BrezelnSalz02_%28cropped%29.JPG/500px-BrezelnSalz02_%28cropped%29.JPG", "Popcorn": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Popcorn_-_Studio_-_2011.jpg/500px-Popcorn_-_Studio_-_2011.jpg", "Peanut butter": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/2020-03-24_20_57_22_An_open_jar_of_Skippy_Creamy_Peanut_Butter_in_the_Dulles_section_of_Sterling%2C_Loudoun_County%2C_Virginia.jpg/500px-2020-03-24_20_57_22_An_open_jar_of_Skippy_Creamy_Peanut_Butter_in_the_Dulles_section_of_Sterling%2C_Loudoun_County%2C_Virginia.jpg", "Almond": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Almonds_-_in_shell%2C_shell_cracked_open%2C_shelled%2C_blanched.jpg/500px-Almonds_-_in_shell%2C_shell_cracked_open%2C_shelled%2C_blanched.jpg", "Cashew": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Cashew_apples.jpg/500px-Cashew_apples.jpg", "Pistachio": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Pistachio_vera.jpg/500px-Pistachio_vera.jpg", "Nut (fruit)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Caov2_002_phd.jpg/500px-Caov2_002_phd.jpg", "Date palm": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Dates005.jpg/500px-Dates005.jpg", "Dried fruit": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/DriedfruitS.jpg/500px-DriedfruitS.jpg", "Honey": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Runny_hunny.jpg/500px-Runny_hunny.jpg", "Fruit preserves": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Fruits_jam_variants.jpg/500px-Fruits_jam_variants.jpg", "Relish": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Nsima_Relishes.JPG/500px-Nsima_Relishes.JPG", "Salsa (sauce)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Various_salsas.jpg/500px-Various_salsas.jpg", "Hummus": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Lebanese_style_hummus.jpg/500px-Lebanese_style_hummus.jpg", "Sauce": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Lunch_sauces.jpg/500px-Lunch_sauces.jpg", "Soup": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Asparagus_soup_%28spargelsuppe%29.jpg/500px-Asparagus_soup_%28spargelsuppe%29.jpg", "Spice": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Spices1.jpg/500px-Spices1.jpg", "Tea": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Longjing_tea_steeping_in_gaiwan.jpg/500px-Longjing_tea_steeping_in_gaiwan.jpg", "Coffee": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Latte_and_dark_coffee.jpg/500px-Latte_and_dark_coffee.jpg", "Juice": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Orange_juice_1.jpg/500px-Orange_juice_1.jpg", "Kombucha": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Kombucha_Mature.jpg/500px-Kombucha_Mature.jpg", "Bottled water": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Water_Bottle_%2851308317077%29.jpg/500px-Water_Bottle_%2851308317077%29.jpg", "Soft drink": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Tumbler_of_cola_with_ice.jpg/500px-Tumbler_of_cola_with_ice.jpg", "Dietary supplement": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Iodine_pills.jpg/500px-Iodine_pills.jpg", "Tofu": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Japanese_SilkyTofu_%28Kinugoshi_Tofu%29.JPG/500px-Japanese_SilkyTofu_%28Kinugoshi_Tofu%29.JPG", "Dumpling": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/HK_SYP_%E8%A5%BF%E7%87%9F%E7%9B%A4_Sai_Ying_Pun_Kwan_Yick_Building_%E5%90%8D%E6%98%9F%E6%B5%B7%E9%AE%AE%E9%85%92%E5%AE%B6_Star_Seafood_Restaurant_food_%E5%90%9E%E9%BA%B5_Wonton_dim_sum_October_2020_SS2_01.jpg/500px-HK_SYP_%E8%A5%BF%E7%87%9F%E7%9B%A4_Sai_Ying_Pun_Kwan_Yick_Building_%E5%90%8D%E6%98%9F%E6%B5%B7%E9%AE%AE%E9%85%92%E5%AE%B6_Star_Seafood_Restaurant_food_%E5%90%9E%E9%BA%B5_Wonton_dim_sum_October_2020_SS2_01.jpg", "Sandwich": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Bacon%2C_lettuce%2C_tomato%2C_and_avocado.jpg/500px-Bacon%2C_lettuce%2C_tomato%2C_and_avocado.jpg", "Pizza": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/500px-Pizza-3007395.jpg", "Burrito": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Burrito.JPG/500px-Burrito.JPG", "TV dinner": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Ready_to_eat_microwave_food_%28TV_dinner%29_Currywurst_with_French_fries.JPG/500px-Ready_to_eat_microwave_food_%28TV_dinner%29_Currywurst_with_French_fries.JPG", "Nopal": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Prickly_Pear_5half.JPG/500px-Prickly_Pear_5half.JPG", "Pet food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Pet_Food_Aisle.jpg/500px-Pet_Food_Aisle.jpg", "Pico de gallo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Mmm..._Pico_de_Gallo_%285923456035%29.jpg/500px-Mmm..._Pico_de_Gallo_%285923456035%29.jpg", "Mole (sauce)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/ChickRedMole.JPG/500px-ChickRedMole.JPG", "Wheat gluten (food)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Seitan_Platter_%284139727246%29.jpg/500px-Seitan_Platter_%284139727246%29.jpg", "Baba ghanoush": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Baba_Ganoush_05of05_%288735238183%29.jpg/500px-Baba_Ganoush_05of05_%288735238183%29.jpg", "Energy drink": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Energy_Drink_Display.jpg/500px-Energy_Drink_Display.jpg", "Seed": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/%D0%A0%D0%B0%D0%B7%D0%BD%D0%BE%D0%BE%D0%B1%D1%80%D0%B0%D0%B7%D0%B8%D0%B5_%D1%81%D0%B5%D0%BC%D1%8F%D0%BD.jpg/500px-%D0%A0%D0%B0%D0%B7%D0%BD%D0%BE%D0%BE%D0%B1%D1%80%D0%B0%D0%B7%D0%B8%D0%B5_%D1%81%D0%B5%D0%BC%D1%8F%D0%BD.jpg", "Powder (substance)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Iron_powder.JPG/500px-Iron_powder.JPG", "Pasta": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg/500px-%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg", "Snack": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Gorp.jpg/500px-Gorp.jpg", "Curd": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Curd_Setting.jpg/500px-Curd_Setting.jpg", "Fruit": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Fruit_Platter-_Seasonal_Fruits.jpg/500px-Fruit_Platter-_Seasonal_Fruits.jpg", "Vegetable": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Marketvegetables.jpg/500px-Marketvegetables.jpg", "Child safety seat": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Volvo_child_safety_seat.jpg/500px-Volvo_child_safety_seat.jpg", "Baby transport": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Baby_pram.jpg/500px-Baby_pram.jpg", "Infant bed": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Crib_%28PSF%29.png/500px-Crib_%28PSF%29.png", "Bicycle helmet": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Bicycle_Helmet_0085.jpg/500px-Bicycle_Helmet_0085.jpg", "Electric bicycle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Electric_Wheels_in_Fort_Lauderdale%2C_Florida.jpg/500px-Electric_Wheels_in_Fort_Lauderdale%2C_Florida.jpg", "Motorized scooter": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Xiaomi_M365_blanche.jpg/500px-Xiaomi_M365_blanche.jpg", "Space heater": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Carbon_heater.jpg", "Battery charger": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Car_Battery_Charger.jpg/500px-Car_Battery_Charger.jpg", "Food": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Good_Food_Display_-_NCI_Visuals_Online.jpg/500px-Good_Food_Display_-_NCI_Visuals_Online.jpg", "Baby walker": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Learning_to_walk.png/500px-Learning_to_walk.png", "Toy": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Toy_car_%28AM_1996.165.95%29.jpg/500px-Toy_car_%28AM_1996.165.95%29.jpg", "High chair": "https://upload.wikimedia.org/wikipedia/commons/9/9a/High_chair.jpg", "Baby monitor": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Babymonitor.JPG/500px-Babymonitor.JPG", "Toaster": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Consumer_Reports_-_Hamilton_Beach_Digital_toaster.tiff/lossless-page1-330px-Consumer_Reports_-_Hamilton_Beach_Digital_toaster.tiff.png", "Chest of drawers": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Luikse_Commode%2C_KBS-FRB_01.jpg/500px-Luikse_Commode%2C_KBS-FRB_01.jpg", "Television": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Cptvdisplay.jpg/500px-Cptvdisplay.jpg", "Laptop": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Laptop_collage.jpg/500px-Laptop_collage.jpg", "Bunk bed": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Bunk_bed.jpg/500px-Bunk_bed.jpg", "Bicycle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Left_side_of_Flying_Pigeon.jpg/500px-Left_side_of_Flying_Pigeon.jpg", "Lawn mower": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Lawn_Mowing_DVIDS119604.jpg/500px-Lawn_Mowing_DVIDS119604.jpg", "Pressure cooker": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Pressure_cooker.jpg/500px-Pressure_cooker.jpg", "Air fryer": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Tabletop_convection_oven.jpg/500px-Tabletop_convection_oven.jpg", "Hair dryer": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Hairdryer_20101109.jpg/500px-Hairdryer_20101109.jpg", "Vacuum cleaner": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Numatic_Henry_vacuum_cleaner_%283308986870%29_%28cropped%29.jpg/500px-Numatic_Henry_vacuum_cleaner_%283308986870%29_%28cropped%29.jpg", "Home appliance": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Breville.jpg/500px-Breville.jpg", "Headphones": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/S%C5%82uchawki_referencyjne_K-701_firmy_AKG.jpg/500px-S%C5%82uchawki_referencyjne_K-701_firmy_AKG.jpg", "Kettle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Bernadotte_Wasserkessel.jpg/500px-Bernadotte_Wasserkessel.jpg", "Coffeemaker": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Moka_Express_sideview.png/500px-Moka_Express_sideview.png", "Refrigerator": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Open_refrigerator_with_food_at_night.jpg/500px-Open_refrigerator_with_food_at_night.jpg", "Smoke detector": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Smoke_detector.JPG/500px-Smoke_detector.JPG", "Candle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/LA2_Skultuna_kontorsljusstake.jpg/500px-LA2_Skultuna_kontorsljusstake.jpg", "Stuffed toy": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Nachbildung_55PB_Steiff_Museum_Giengen.jpg/500px-Nachbildung_55PB_Steiff_Museum_Giengen.jpg", "Pacifier": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Pacifier_for_newborn%2C_2015-08-03.jpg/500px-Pacifier_for_newborn%2C_2015-08-03.jpg", "Baby bottle": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Transparante_kunststof_zuigfles_met_blauwe_dop_en_siliconen_speen%2C_antilekplaatje_en_schroefbevestiging%2C_objectnr_83556-A-E.JPG/500px-Transparante_kunststof_zuigfles_met_blauwe_dop_en_siliconen_speen%2C_antilekplaatje_en_schroefbevestiging%2C_objectnr_83556-A-E.JPG", "Treadmill": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Exercise_Treadmill_Convey_Motion.jpg/500px-Exercise_Treadmill_Convey_Motion.jpg", "Barbecue grill": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Grilling.jpg/500px-Grilling.jpg", "Ladder": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Ladder.webp/500px-Ladder.webp", "Mechanical fan": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Hatari_18_inch_fan.jpg/500px-Hatari_18_inch_fan.jpg", "Humidifier": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Furnace_humidifier.jpg/500px-Furnace_humidifier.jpg", "Engine-generator": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Engine_Generator_Cart.jpg/500px-Engine_Generator_Cart.jpg", "Mattress": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Shifman_Mattress_Set.JPG/500px-Shifman_Mattress_Set.JPG", "Swing (seat)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/MoSchaukel.jpg/500px-MoSchaukel.jpg", "Dishwasher": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Dishwasher_with_dishes.JPG/500px-Dishwasher_with_dishes.JPG", "Washing machine": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/LG_%EB%93%9C%EB%9F%BC%EC%84%B8%ED%83%81%EA%B8%B0%EC%99%80_%EC%8B%9D%EA%B8%B0%EC%84%B8%EC%B2%99%EA%B8%B0%2C_%EC%98%81%EA%B5%AD%EC%84%9C_%EB%AC%BC%EC%82%AC%EC%9A%A9_%ED%9A%A8%EC%9C%A8_%EC%B5%9C%EC%9A%B0%EC%88%98_%EC%A0%9C%ED%92%88_%EC%88%98%EC%83%81.jpg/500px-LG_%EB%93%9C%EB%9F%BC%EC%84%B8%ED%83%81%EA%B8%B0%EC%99%80_%EC%8B%9D%EA%B8%B0%EC%84%B8%EC%B2%99%EA%B8%B0%2C_%EC%98%81%EA%B5%AD%EC%84%9C_%EB%AC%BC%EC%82%AC%EC%9A%A9_%ED%9A%A8%EC%9C%A8_%EC%B5%9C%EC%9A%B0%EC%88%98_%EC%A0%9C%ED%92%88_%EC%88%98%EC%83%81.jpg", "Cosmetics": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Cosmetics.JPG/500px-Cosmetics.JPG", "Jewellery": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Pectoral_and_Necklace_of_Sithathoryunet_with_the_Name_of_Senwosret_II_MET_DT531.jpg/500px-Pectoral_and_Necklace_of_Sithathoryunet_with_the_Name_of_Senwosret_II_MET_DT531.jpg", "Clothing": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Clothes.jpg/500px-Clothes.jpg", "Tablet computer": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/12.9_iPad_Pro_1st_Gen_And_Galaxy_Tab_S8_Ultra_Size_Comparison.jpg/500px-12.9_iPad_Pro_1st_Gen_And_Galaxy_Tab_S8_Ultra_Size_Comparison.jpg", "Mobile phone": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Mobile_Phone_Evolution_1992_-_2014.jpg/500px-Mobile_Phone_Evolution_1992_-_2014.jpg", "Furniture": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/8th_Century_BCE_Assyrian_Plaque_from_Fort_Shalmaneser._in_Nimrud.jpg/500px-8th_Century_BCE_Assyrian_Plaque_from_Fort_Shalmaneser._in_Nimrud.jpg"};
+for (const [t, u] of Object.entries(PHOTOS)) if (u) WIKI.set(t, u);
+const photoFor = (text, fallback = "Food") => { const hit = EXAMPLES.find(([re]) => re.test(text)); return (hit && PHOTOS[hit[1]]) || PHOTOS[fallback] || ""; };
 const ALERT_IMG = new Map(); // FDA announcement page -> product photo
 async function loadAlertPictures(products) {
   const todo = products.filter((r) => r.src === "alert" && r.url && !ALERT_IMG.has(r.url)).slice(0, 40);
@@ -217,13 +262,13 @@ function addPictures(products) {
     if (img) { r.img = img; r.imgKind = "product"; alertsByFirm.set(firstWord(r.title), r); }
   }
   for (const r of products) {
+    const text = r.src === "seat" ? "car seat" : `${r.products} ${r.title}`;
+    const example = photoFor(text, r.src === "cpsc" || r.src === "seat" ? "Home appliance" : "Food");
+    r.img2 = example;                                   // backup picture if the main one won't load
     if (r.img && r.imgKind !== "example") continue;
     const twin = r.src === "fda" && alertsByFirm.get(firstWord(r.firm));
     if (twin && Math.abs(new Date(twin.date) - new Date(r.date)) < 90 * 864e5) { r.img = twin.img; r.imgKind = "product"; continue; }
-    const text = r.src === "seat" ? "car seat" : `${r.products} ${r.title}`;
-    const hit = EXAMPLES.find(([re]) => re.test(text)) || (r.src === "fda" || r.src === "alert" ? [null, "Food"] : null);
-    const url = hit && WIKI.get(hit[1]);
-    if (url) { r.img = url; r.imgKind = "example"; }
+    if (example) { r.img = example; r.imgKind = "example"; }
   }
 }
 
@@ -360,9 +405,9 @@ let lastFull = 0;
 const tick = async () => {
   const full = Date.now() - lastFull > 12 * 3600_000;
   try { await refresh(full); if (full) lastFull = Date.now(); } catch (e) { console.error("refresh failed", e); }
+  notifyUsers().catch(() => {});
 };
 setTimeout(tick, 2000);
-setTimeout(() => loadExamplePictures().catch(() => {}), 500);
 setInterval(tick, Math.max(5, +REFRESH_MINUTES) * 60_000);
 
 app.get("/data/data.json", (req, res) => {
@@ -576,6 +621,174 @@ For each, judge SAME product, MAYBE, or DIFFERENT. Be strict. Return {"verdict":
 });
 
 // ---------------------------------------------------------------------------
+// pictures through SiGi's own server: phones get one reliable address, cached for a week
+const IMG_HOSTS = /(^|\.)(wikimedia\.org|fda\.gov|cpsc\.gov|saferproducts\.gov|openfoodfacts\.org|openproductsfacts\.org|upcitemdb\.com)$/i;
+const imgCache = new Map(); let imgBytes = 0;
+app.get("/api/img", async (req, res) => {
+  let u; try { u = new URL(String(req.query.u || "")); } catch (e) { return res.status(400).end(); }
+  if (u.protocol !== "https:" || !IMG_HOSTS.test(u.hostname)) return res.status(400).end();
+  const key = u.href, hit = imgCache.get(key);
+  const send = (v) => res.set({ "Content-Type": v.type, "Cache-Control": "public, max-age=604800, immutable" }).send(v.buf);
+  if (hit) { imgCache.delete(key); imgCache.set(key, hit); return send(hit); }
+  try {
+    const r = await fetch(key, { headers: { "User-Agent": UA, Accept: "image/*" }, signal: AbortSignal.timeout(10_000) });
+    const type = r.headers.get("content-type") || "";
+    if (!r.ok || !/^image\//.test(type)) return res.status(404).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > 3_000_000) return res.redirect(key);
+    const v = { type, buf }; imgCache.set(key, v); imgBytes += buf.length;
+    while (imgBytes > 60_000_000) { const [k, old] = imgCache.entries().next().value; imgCache.delete(k); imgBytes -= old.buf.length; }
+    send(v);
+  } catch (e) { res.status(404).end(); }
+});
+// a photo for any words ("baby walker", "Taylor Farms salad") when SiGi has no product picture
+app.get("/api/photo", (req, res) => res.set("Cache-Control", "public, max-age=86400").json({ url: photoFor(String(req.query.q || "").slice(0, 200), "Home appliance") }));
+
+// ---------------------------------------------------------------------------
+// push notifications (Web Push with VAPID; the message itself is fetched by the
+// service worker from /api/push/pending, so pushes carry no encrypted payload)
+const b64u = (buf) => Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64u = (s) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+let VAPID = null;
+(function setupVapid() {
+  try {
+    if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+      const pub = fromB64u(VAPID_PUBLIC_KEY);
+      const key = crypto.createPrivateKey({ key: { kty: "EC", crv: "P-256", x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)), d: VAPID_PRIVATE_KEY }, format: "jwk" });
+      VAPID = { pub: VAPID_PUBLIC_KEY, key, saved: true };
+    } else {
+      const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+      const jwk = privateKey.export({ format: "jwk" });
+      const pub = b64u(Buffer.concat([Buffer.from([4]), fromB64u(jwk.x), fromB64u(jwk.y)]));
+      VAPID = { pub, key: privateKey, saved: false };
+      console.log(`\nPush keys were generated for this run. To keep notifications working after restarts, add these in Render > Environment:\n  VAPID_PUBLIC_KEY=${pub}\n  VAPID_PRIVATE_KEY=${jwk.d}\n`);
+    }
+  } catch (e) { console.error("push keys failed:", e.message); }
+})();
+function vapidAuth(endpoint) {
+  const aud = new URL(endpoint).origin;
+  const head = b64u(JSON.stringify({ typ: "JWT", alg: "ES256" }));
+  const body = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: `mailto:${CONTACT_EMAIL}` }));
+  const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), { key: VAPID.key, dsaEncoding: "ieee-p1363" });
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${VAPID.pub}`;
+}
+const pending = new Map(); // endpoint -> [{title, body, url, tag}]
+async function pushTo(sub, msg) {
+  const list = pending.get(sub.endpoint) || []; list.push(msg); pending.set(sub.endpoint, list.slice(-10));
+  const r = await fetch(sub.endpoint, { method: "POST", headers: { TTL: "86400", Urgency: "high", Authorization: vapidAuth(sub.endpoint), "Content-Length": "0" }, signal: AbortSignal.timeout(10_000) });
+  return r.status;
+}
+app.get("/api/push/pending", (req, res) => {
+  const e = String(req.query.e || ""); const list = pending.get(e) || []; pending.delete(e);
+  res.set("Cache-Control", "no-store").json(list);
+});
+// the service worker: shows the alert and opens SiGi when it's tapped
+app.get("/sw.js", (req, res) => {
+  res.set({ "Content-Type": "text/javascript", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" }).send(`
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let list = [];
+  try { const sub = await self.registration.pushManager.getSubscription(); list = await (await fetch('/api/push/pending?e=' + encodeURIComponent(sub.endpoint), { cache:'no-store' })).json(); } catch (err) {}
+  if (!list.length) list = [{ title: 'SiGi recall alert', body: 'A new recall matches something you follow. Tap to see it.', url: '/#mine' }];
+  for (const m of list) await self.registration.showNotification(m.title, { body: m.body, tag: m.tag || m.url, icon: '/img/icon-192.png', badge: '/img/icon-192.png', data: { url: m.url || '/' } });
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => {
+  const url = e.notification.data?.url || '/'; const all = await self.clients.matchAll({ type:'window', includeUncontrolled:true });
+  for (const c of all) { if ('focus' in c) { await c.focus(); c.navigate && c.navigate(url); return; } }
+  await self.clients.openWindow(url);
+})()); });
+`);
+});
+
+// Supabase, as the server (service role): read who wants alerts and what they follow
+const sbAdmin = async (pathAndQuery, init = {}) => {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, { ...init, headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(init.headers || {}) }, signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 120)}`);
+  return r.status === 204 ? null : r.json().catch(() => null);
+};
+const STOPW = new Set("the and for with of a an in on to by from inc llc co ltd corp company brands brand foods food usa us recall recalls recalled due".split(" "));
+const words = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length > 1 && !STOPW.has(w));
+function matchItem(it, r) {
+  const rec = new Set(words(`${r.title} ${r.products} ${r.firm || ""} ${r.model || ""}`));
+  if (it.kind === "company") { const w = words(it.q || it.label); return w.length > 0 && w.every((x) => rec.has(x)); }
+  const w = [...new Set(words(it.q || it.label))]; if (w.length < 2) return false;
+  const hit = w.filter((x) => rec.has(x)).length;
+  const brandOk = !it.brand || words(it.brand).every((x) => rec.has(x));
+  return brandOk && hit >= 2 && hit / w.length >= 0.75;
+}
+const ALLERGENS = { milk: /milk|dairy/i, eggs: /\begg/i, peanuts: /peanut/i, treenuts: /tree nut|almond|cashew|walnut|pecan|pistachio|hazelnut/i, soy: /\bsoy/i, wheat: /wheat|gluten/i, fish: /\bfish\b|anchov|salmon|tuna|cod\b/i, shellfish: /shellfish|shrimp|crab|lobster/i, sesame: /sesame/i };
+let notifyBusy = false;
+async function notifyUsers() {
+  if (notifyBusy || !SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL || !VAPID || !LIVE.data) return;
+  notifyBusy = true;
+  try {
+    const subs = await sbAdmin("push_subscriptions?select=user_id,endpoint");
+    if (!subs?.length) return;
+    const userIds = [...new Set(subs.map((s) => s.user_id))];
+    const inList = `(${userIds.join(",")})`;
+    const [items, sent] = await Promise.all([
+      sbAdmin(`watch_items?select=user_id,kind,label,q,brand,make,model,year,notify,status&user_id=in.${inList}`),
+      sbAdmin(`notifications_sent?select=user_id,recall_id&sent_at=gte.${new Date(Date.now() - 45 * 864e5).toISOString()}`),
+    ]);
+    const prefs = {};
+    for (const id of userIds) { // state and allergens live in each account's settings
+      try { const u = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, { headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } }).then((r) => r.json()); prefs[id] = u.user_metadata || {}; } catch (e) { prefs[id] = {}; }
+    }
+    const done = new Set((sent || []).map((x) => `${x.user_id}|${x.recall_id}`));
+    const fresh = LIVE.data.products.filter((r) => r.src !== "seat" && Date.now() - new Date(r.date + "T12:00:00") < 4 * 864e5);
+    for (const uid of userIds) {
+      const mine = (items || []).filter((i) => i.user_id === uid && i.notify !== false);
+      const p = prefs[uid] || {}, msgs = [];
+      for (const r of fresh) {
+        if (done.has(`${uid}|${r.id}`)) continue;
+        const it = mine.find((i) => i.kind !== "car" && !(i.status?.dismissed || []).includes(r.id) && matchItem(i, r));
+        const allergen = p.alertAllergens !== false && (p.allergens || []).find((a) => ALLERGENS[a]?.test(r.hazard) && /undeclared|allergen/i.test(r.hazard));
+        const near = !p.state || r.src !== "fda" || /nation|all states/i.test(r.sold || "") || new RegExp(`\\b${p.state}\\b`).test(r.sold || "");
+        if (it) msgs.push({ r, title: it.kind === "company" ? `New recall from ${it.label}` : `Recall may affect your ${it.label}`, body: r.title });
+        else if (allergen && near) msgs.push({ r, title: `Allergy alert: undeclared ${allergen.replace("treenuts", "tree nuts")}`, body: r.title });
+      }
+      // cars: new NHTSA campaigns for the exact make, model and year
+      for (const c of mine.filter((i) => i.kind === "car")) {
+        try {
+          const d = await getJson(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(c.make)}&model=${encodeURIComponent(c.model)}&modelYear=${c.year}`, 10_000);
+          for (const x of d.results || []) {
+            const [dd, mm, yy] = String(x.ReportReceivedDate || "").split("/"); const when = new Date(`${yy}-${mm}-${dd}T12:00:00`);
+            const id = "V" + x.NHTSACampaignNumber;
+            if (Date.now() - when < 10 * 864e5 && !done.has(`${uid}|${id}`)) msgs.push({ r: { id, url: `https://www.nhtsa.gov/recalls?nhtsaId=${x.NHTSACampaignNumber}` }, title: `New recall for your ${c.label}`, body: clip(`${x.Component}: ${x.Summary}`, 160) });
+          }
+        } catch (e) { /* try again next round */ }
+      }
+      if (!msgs.length) continue;
+      const out = msgs.slice(0, 5);
+      for (const s of subs.filter((x) => x.user_id === uid)) {
+        for (const m of out) {
+          const status = await pushTo(s, { title: m.title, body: clip(m.body, 170), url: `/#mine`, tag: m.r.id }).catch(() => 0);
+          if (status === 404 || status === 410) { await sbAdmin(`push_subscriptions?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE" }).catch(() => {}); break; }
+        }
+      }
+      await sbAdmin("notifications_sent", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify(out.map((m) => ({ user_id: uid, recall_id: m.r.id }))) }).catch(() => {});
+      console.log(`sent ${out.length} alert(s) to one account`);
+    }
+  } catch (e) { console.error("notify failed:", e.message); }
+  finally { notifyBusy = false; }
+}
+// "Send me a test alert"
+const testLimit = limiter(6);
+app.post("/api/push/test", async (req, res) => {
+  if (!VAPID || !SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: "Notifications need one more setting on the server (see the README)." });
+  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
+  if (!user?.id) return res.status(401).json({ error: "Sign in again, then try." });
+  if (!testLimit(user.id)) return res.status(429).json({ error: "That's enough tests for now." });
+  try {
+    const subs = await sbAdmin(`push_subscriptions?select=endpoint&user_id=eq.${user.id}`);
+    if (!subs?.length) return res.status(404).json({ error: "This device isn't signed up for alerts yet." });
+    for (const s of subs) await pushTo(s, { title: "SiGi alerts are on", body: "This is a test. You'll get alerts like this when a recall matches your stuff or a company you follow.", url: "/#account", tag: "test" });
+    res.json({ ok: true, devices: subs.length });
+  } catch (e) { res.status(502).json({ error: "Couldn't send the test. Try again later." }); }
+});
+
+// ---------------------------------------------------------------------------
 // delete my account (needs SUPABASE_SERVICE_ROLE_KEY; never sent to the browser)
 const deleteLimit = limiter(5);
 app.post("/api/account/delete", async (req, res) => {
@@ -604,6 +817,7 @@ app.get("/api/config", (req, res) => {
     aiEnabled: Boolean(ANTHROPIC_API_KEY),
     googleSignIn: /^(1|true|yes)$/i.test(GOOGLE_SIGN_IN),
     deleteEnabled: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
+    pushKey: VAPID && SUPABASE_SERVICE_ROLE_KEY ? VAPID.pub : "",
     amazonTag: AMAZON_TAG,
     refreshMinutes: +REFRESH_MINUTES,
   });
