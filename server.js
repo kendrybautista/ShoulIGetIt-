@@ -101,7 +101,7 @@ function upcsIn(...texts) {
 let carTrends = null;
 function vehicleTrends() {
   if (carTrends && Date.now() - carTrends.at < 6 * 3600_000) return carTrends.value;
-  const dir = path.join(__dirname, "public", "data", "v"), byMake = {}, byMonth = {}, seen = new Set();
+  const dir = path.join(__dirname, "public", "data", "v"), byMake = {}, byMonth = {}, seen = new Set(), list = [];
   const since = ymd(daysAgo(731)), year = ymd(daysAgo(365));
   const names = Object.fromEntries(Object.entries(LIVE.data?.makes || {}).map(([name, v]) => [v.f, name]));
   for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
@@ -112,14 +112,28 @@ function vehicleTrends() {
         if (!c.d || c.d < since) continue;
         if (c.d >= year) byMake[make] = (byMake[make] || 0) + 1;
         if (!seen.has(id)) { seen.add(id); const m = c.d.slice(0, 7); byMonth[m] = (byMonth[m] || 0) + 1; }
+        list.push({ id, make, d: c.d, c: c.c, s: c.s, n: c.n, o: c.o });
       }
     } catch (e) { /* skip a bad file */ }
   }
   const value = { byMake: Object.entries(byMake).sort((a, b) => b[1] - a[1]).slice(0, 12), byMonth, total12: Object.values(byMake).reduce((a, b) => a + b, 0) };
-  carTrends = { at: Date.now(), value };
+  carTrends = { at: Date.now(), value, list };
   return value;
 }
 app.get("/api/trends/vehicles", (req, res) => { res.set("Cache-Control", "public, max-age=3600").json(vehicleTrends()); });
+// the recalls behind one bar of the vehicle charts (a brand, or a month)
+app.get("/api/trends/vehicles/list", (req, res) => {
+  vehicleTrends();
+  const make = String(req.query.make || "").toUpperCase(), month = String(req.query.month || "");
+  const year = ymd(daysAgo(365)), out = new Map();
+  for (const c of carTrends.list) {
+    if (make && (c.make !== make || c.d < year)) continue;
+    if (month && c.d.slice(0, 7) !== month) continue;
+    const prev = out.get(c.id);
+    if (prev) { if (!prev.makes.includes(c.make)) prev.makes.push(c.make); } else out.set(c.id, { ...c, makes: [c.make] });
+  }
+  res.set("Cache-Control", "public, max-age=3600").json([...out.values()].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 200));
+});
 
 // ---------------------------------------------------------------------------
 // barcode → company. The first 7 to 11 digits of a barcode identify the company
@@ -401,12 +415,18 @@ async function refresh(full) {
 
 // serve the base file right away, then go live
 try { publish(JSON.parse(fs.readFileSync(DATA_FILE, "utf8"))); } catch (e) { console.error("couldn't read data.json", e); }
-let lastFull = 0;
-const tick = async () => {
-  const full = Date.now() - lastFull > 12 * 3600_000;
-  try { await refresh(full); if (full) lastFull = Date.now(); } catch (e) { console.error("refresh failed", e); }
-  notifyUsers().catch(() => {});
-};
+let lastFull = 0, refreshing = null, lastRefresh = 0;
+function runRefresh(full) {               // one refresh at a time; callers share it
+  if (!refreshing) refreshing = refresh(full).then(() => { lastRefresh = Date.now(); if (full) lastFull = Date.now(); })
+    .catch((e) => console.error("refresh failed", e)).finally(() => { refreshing = null; notifyUsers().catch(() => {}); });
+  return refreshing;
+}
+const tick = () => runRefresh(Date.now() - lastFull > 12 * 3600_000);
+// pull-to-refresh in the app asks for fresh data right now (at most every 2 minutes)
+app.post("/api/refresh", async (req, res) => {
+  if (Date.now() - lastRefresh > 120_000) await Promise.race([runRefresh(false), new Promise((r) => setTimeout(r, 20_000))]);
+  res.set("Cache-Control", "no-store").json({ asOf: LIVE.data?.asOf });
+});
 setTimeout(tick, 2000);
 setInterval(tick, Math.max(5, +REFRESH_MINUTES) * 60_000);
 
