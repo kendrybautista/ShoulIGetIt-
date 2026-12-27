@@ -17,6 +17,8 @@ const {
   ANTHROPIC_API_KEY = "",
   ANTHROPIC_MODEL = "claude-haiku-5-5",
   AMAZON_TAG = "",            // your Amazon Associates tracking ID, e.g. sigi-20
+  SUPABASE_SERVICE_ROLE_KEY = "", // optional, secret: lets people delete their own account
+  GOOGLE_SIGN_IN = "",        // "true" after you turn on Google in Supabase
   REFRESH_MINUTES = "30",
 } = process.env;
 
@@ -91,6 +93,30 @@ function upcsIn(...texts) {
   return out.slice(0, 20);
 }
 
+// vehicle recall trends, from the weekly NHTSA files (one per make)
+let carTrends = null;
+function vehicleTrends() {
+  if (carTrends && Date.now() - carTrends.at < 6 * 3600_000) return carTrends.value;
+  const dir = path.join(__dirname, "public", "data", "v"), byMake = {}, byMonth = {}, seen = new Set();
+  const since = ymd(daysAgo(731)), year = ymd(daysAgo(365));
+  const names = Object.fromEntries(Object.entries(LIVE.data?.makes || {}).map(([name, v]) => [v.f, name]));
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+      const make = names[f.replace(/\.json$/, "")] || f.replace(/\.json$/, "").toUpperCase();
+      for (const [id, c] of Object.entries(d.campaigns || {})) {
+        if (!c.d || c.d < since) continue;
+        if (c.d >= year) byMake[make] = (byMake[make] || 0) + 1;
+        if (!seen.has(id)) { seen.add(id); const m = c.d.slice(0, 7); byMonth[m] = (byMonth[m] || 0) + 1; }
+      }
+    } catch (e) { /* skip a bad file */ }
+  }
+  const value = { byMake: Object.entries(byMake).sort((a, b) => b[1] - a[1]).slice(0, 12), byMonth, total12: Object.values(byMake).reduce((a, b) => a + b, 0) };
+  carTrends = { at: Date.now(), value };
+  return value;
+}
+app.get("/api/trends/vehicles", (req, res) => { res.set("Cache-Control", "public, max-age=3600").json(vehicleTrends()); });
+
 // ---------------------------------------------------------------------------
 // barcode → company. The first 7 to 11 digits of a barcode identify the company
 // that registered it (its GS1 company prefix). SIGI learns which company owns a
@@ -122,6 +148,83 @@ function companyFor(code) {
     if (ranked[0][1] / total >= 0.75) return { name: ranked[0][0], prefix: g.slice(0, n), confidence: n >= 9 ? "high" : "medium" };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// pictures for every recall
+// CPSC notices come with photos. FDA company announcements have product photos on
+// their pages. Everything else gets an example photo of the kind of product from
+// Wikipedia (unbranded, marked "Example photo" in the app), so no tile is blank.
+const EXAMPLES = [
+  [/infant formula/i, "Infant formula"], [/baby food|puree/i, "Baby food"],
+  [/sprout/i, "Sprouting"], [/salad|lettuce|greens|romaine|spring mix/i, "Salad"], [/spinach/i, "Spinach"], [/kale/i, "Kale"],
+  [/cucumber/i, "Cucumber"], [/tomato(?!.*relish)/i, "Tomato"], [/onion/i, "Onion"], [/celery/i, "Celery"], [/cilantro|parsley|herb/i, "Coriander"],
+  [/cantaloupe|melon/i, "Cantaloupe"], [/strawberr/i, "Strawberry"], [/blueberr/i, "Blueberry"], [/berr/i, "Berry"], [/peach/i, "Peach"],
+  [/apple sauce|applesauce/i, "Applesauce"], [/mango/i, "Mango"], [/avocado|guacamole/i, "Guacamole"], [/carrot/i, "Carrot"], [/mushroom/i, "Edible mushroom"],
+  [/ice cream|frozen dessert/i, "Ice cream"], [/cheese/i, "Cheese"], [/yogurt|yoghurt/i, "Yogurt"], [/milk/i, "Milk"], [/butter\b/i, "Butter"], [/egg\b|eggs\b/i, "Egg as food"],
+  [/sausage|bratwurst|hot dog|frank/i, "Sausage"], [/jerky/i, "Jerky"], [/bacon/i, "Bacon"], [/ham\b/i, "Ham"], [/beef|burger|steak/i, "Beef"], [/pork/i, "Pork"],
+  [/chicken|poultry|turkey/i, "Chicken as food"], [/salmon/i, "Salmon as food"], [/tuna/i, "Tuna as food"], [/shrimp|prawn/i, "Shrimp as food"], [/crab/i, "Crab meat"],
+  [/oyster|clam|mussel|scallop/i, "Oyster"], [/sprat|smoked fish|herring|fish/i, "Smoked fish"],
+  [/tortilla/i, "Tortilla"], [/bagel/i, "Bagel"], [/biscuit/i, "Biscuit (bread)"], [/muffin/i, "Muffin"], [/cookie/i, "Cookie"], [/cake/i, "Cake"], [/cracker/i, "Cracker (food)"],
+  [/bread|buns?\b|rolls?\b|hoagie|baguette/i, "Bread"], [/flour/i, "Flour"], [/pasta|noodle|macaroni|spaghetti/i, "Noodle"], [/rice\b/i, "Rice"], [/cereal|granola|oat/i, "Breakfast cereal"],
+  [/chocolate|cocoa/i, "Chocolate"], [/candy|gumm|lollipop|confection/i, "Candy"], [/chip|crisps/i, "Potato chip"], [/pretzel/i, "Pretzel"], [/popcorn/i, "Popcorn"],
+  [/peanut butter/i, "Peanut butter"], [/almond/i, "Almond"], [/cashew/i, "Cashew"], [/pistachio/i, "Pistachio"], [/walnut|pecan|nut\b|nuts\b|trail mix/i, "Nut (fruit)"],
+  [/date powder|dates\b/i, "Date palm"], [/raisin|dried fruit/i, "Dried fruit"], [/honey/i, "Honey"], [/jam|jelly|preserve/i, "Fruit preserves"],
+  [/relish|pickle/i, "Relish"], [/salsa/i, "Salsa (sauce)"], [/hummus/i, "Hummus"], [/sauce|dressing|ketchup|mayonnaise/i, "Sauce"], [/soup|broth/i, "Soup"],
+  [/spice|seasoning|cinnamon|pepper|paprika|cumin|turmeric|garlic powder/i, "Spice"], [/tea\b/i, "Tea"], [/coffee/i, "Coffee"], [/juice/i, "Juice"],
+  [/kombucha/i, "Kombucha"], [/water\b/i, "Bottled water"], [/soda|soft drink|energy drink|beverage|drink/i, "Soft drink"],
+  [/supplement|capsule|tablet|vitamin|enhancement|weight loss/i, "Dietary supplement"], [/tofu/i, "Tofu"], [/dumpling/i, "Dumpling"], [/sandwich|wrap\b/i, "Sandwich"],
+  [/pizza/i, "Pizza"], [/burrito|taco|enchilada|tamale/i, "Burrito"], [/frozen (meal|entree|dinner)|meal kit|entree/i, "TV dinner"], [/nopal|cactus/i, "Nopal"],
+  [/pet food|dog food|cat food|animal feed|treats for dogs/i, "Pet food"],
+  [/pico de gallo/i, "Pico de gallo"], [/mole\b/i, "Mole (sauce)"], [/seitan|wheat gluten/i, "Wheat gluten (food)"], [/baba gh?anou/i, "Baba ghanoush"],
+  [/caffeine|energy/i, "Energy drink"], [/seed/i, "Seed"], [/powder/i, "Powder (substance)"], [/fettuccine|alfredo|ravioli|lasagna/i, "Pasta"],
+  [/snack|bar\b|bars\b/i, "Snack"], [/cuajada|curd|queso/i, "Curd"], [/fruit/i, "Fruit"], [/vegetable|produce/i, "Vegetable"],
+  [/car seat|booster|child restraint/i, "Child safety seat"], [/stroller/i, "Baby transport"], [/crib|bassinet/i, "Infant bed"], [/helmet/i, "Bicycle helmet"],
+  [/e-?bike|electric bicycle/i, "Electric bicycle"], [/scooter/i, "Motorized scooter"], [/heater/i, "Space heater"], [/power bank|battery pack/i, "Battery charger"],
+];
+const WIKI = new Map(); // title -> image url ("" = none)
+async function wikiImage(title) {
+  if (WIKI.has(title)) return WIKI.get(title);
+  try {
+    const d = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, 8000);
+    const url = (d.thumbnail?.source || "").replace(/\/\d+px-/, "/480px-");
+    WIKI.set(title, url);
+  } catch (e) { WIKI.set(title, ""); }
+  return WIKI.get(title);
+}
+async function loadExamplePictures() {
+  for (const [, title] of [...EXAMPLES, [null, "Food"]]) { if (!WIKI.has(title)) { await wikiImage(title); await new Promise((r) => setTimeout(r, 120)); } }
+  if (LIVE.data) publish(LIVE.data);
+  console.log(`example pictures ready: ${[...WIKI.values()].filter(Boolean).length} of ${WIKI.size}`);
+}
+const ALERT_IMG = new Map(); // FDA announcement page -> product photo
+async function loadAlertPictures(products) {
+  const todo = products.filter((r) => r.src === "alert" && r.url && !ALERT_IMG.has(r.url)).slice(0, 40);
+  for (const r of todo) {
+    try {
+      const html = await getText(r.url, 10_000);
+      const m = html.match(/src="(\/files\/styles\/recall_image[^"]+)"/) || html.match(/src="(\/files\/[^"]+\.(?:jpe?g|png|webp)[^"]*)"/i);
+      ALERT_IMG.set(r.url, m ? "https://www.fda.gov" + m[1].replace(/&amp;/g, "&") : "");
+    } catch (e) { ALERT_IMG.set(r.url, ""); }
+  }
+}
+const firstWord = (s) => (String(s || "").toLowerCase().match(/[a-z0-9]{3,}/) || [""])[0];
+function addPictures(products) {
+  const alertsByFirm = new Map();
+  for (const r of products) {
+    if (r.src !== "alert") continue;
+    const img = ALERT_IMG.get(r.url);
+    if (img) { r.img = img; r.imgKind = "product"; alertsByFirm.set(firstWord(r.title), r); }
+  }
+  for (const r of products) {
+    if (r.img && r.imgKind !== "example") continue;
+    const twin = r.src === "fda" && alertsByFirm.get(firstWord(r.firm));
+    if (twin && Math.abs(new Date(twin.date) - new Date(r.date)) < 90 * 864e5) { r.img = twin.img; r.imgKind = "product"; continue; }
+    const text = r.src === "seat" ? "car seat" : `${r.products} ${r.title}`;
+    const hit = EXAMPLES.find(([re]) => re.test(text)) || (r.src === "fda" || r.src === "alert" ? [null, "Food"] : null);
+    const url = hit && WIKI.get(hit[1]);
+    if (url) { r.img = url; r.imgKind = "example"; }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +312,7 @@ async function fetchAlerts() {
 
 function publish(data) {
   learnPrefixesFrom(data.products);
+  addPictures(data.products);
   data.asOf = new Date().toISOString();
   data.sources = LIVE.sources;
   LIVE.data = data;
@@ -222,7 +326,7 @@ async function refresh(full) {
   const byId = new Map(base.products.map((r) => [r.id, r]));
   const jobs = [
     ["cpsc", () => fetchCpsc(full ? 730 : 60)],
-    ["fda", () => fetchFda(full ? 365 : 90)],
+    ["fda", () => fetchFda(full ? 730 : 90)],
     ["alerts", fetchAlerts],
   ];
   let changed = 0;
@@ -245,6 +349,7 @@ async function refresh(full) {
   const products = [...byId.values()]
     .filter((r) => r.src === "seat" || (r.src === "alert" ? r.date >= alertCutoff : r.date >= cutoff))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  await loadAlertPictures(products).catch(() => {});
   publish({ ...base, products });
   console.log(`recall data refreshed (${full ? "full" : "quick"}): ${products.length} records, ${changed} new or changed`);
 }
@@ -257,6 +362,7 @@ const tick = async () => {
   try { await refresh(full); if (full) lastFull = Date.now(); } catch (e) { console.error("refresh failed", e); }
 };
 setTimeout(tick, 2000);
+setTimeout(() => loadExamplePictures().catch(() => {}), 500);
 setInterval(tick, Math.max(5, +REFRESH_MINUTES) * 60_000);
 
 app.get("/data/data.json", (req, res) => {
@@ -289,7 +395,8 @@ app.get("/api/vehicle", async (req, res) => {
         s: clip(r.Summary, 230), q: clip(r.Consequence, 170), r: clip(r.Remedy, 150), n: yes(r.parkIt), o: yes(r.parkOutSide), ota: yes(r.overTheAirUpdate),
       };
     });
-    const value = { live: true, at: new Date().toISOString(), recalls };
+    const photo = await wikiImage(`${make} ${model}`.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bBmw\b/, "BMW").replace(/\bGmc\b/, "GMC")).catch(() => "");
+    const value = { live: true, at: new Date().toISOString(), recalls, photo };
     carCache.set(key, { at: Date.now(), value });
     if (carCache.size > 3000) carCache.delete(carCache.keys().next().value);
     res.json(value);
@@ -469,12 +576,34 @@ For each, judge SAME product, MAYBE, or DIFFERENT. Be strict. Return {"verdict":
 });
 
 // ---------------------------------------------------------------------------
+// delete my account (needs SUPABASE_SERVICE_ROLE_KEY; never sent to the browser)
+const deleteLimit = limiter(5);
+app.post("/api/account/delete", async (req, res) => {
+  if (!SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_URL) return res.status(503).json({ error: "Account deletion isn't turned on yet. Email the app owner to delete your account." });
+  const user = await supabaseUser((req.get("authorization") || "").replace(/^Bearer\s+/i, "")).catch(() => null);
+  if (!user?.id) return res.status(401).json({ error: "Sign in again, then try deleting your account." });
+  if (!deleteLimit(user.id)) return res.status(429).json({ error: "Too many tries. Wait a while and try again." });
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${user.id}`, {
+      method: "DELETE", headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }, signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) throw new Error(`Supabase ${r.status}`);
+    res.json({ ok: true }); // the watch list and checks are removed with the account (ON DELETE CASCADE)
+  } catch (e) {
+    console.error("account delete failed", e.message);
+    res.status(502).json({ error: "Couldn't delete the account right now. Try again later." });
+  }
+});
+
+// ---------------------------------------------------------------------------
 app.get("/api/config", (req, res) => {
   res.json({
     supabaseUrl: SUPABASE_URL,
     supabaseAnonKey: SUPABASE_ANON_KEY,
     compareEnabled: Boolean(ANTHROPIC_API_KEY),
     aiEnabled: Boolean(ANTHROPIC_API_KEY),
+    googleSignIn: /^(1|true|yes)$/i.test(GOOGLE_SIGN_IN),
+    deleteEnabled: Boolean(SUPABASE_SERVICE_ROLE_KEY && SUPABASE_URL),
     amazonTag: AMAZON_TAG,
     refreshMinutes: +REFRESH_MINUTES,
   });
