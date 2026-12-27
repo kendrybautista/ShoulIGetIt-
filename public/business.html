@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiGi for resale and consignment stores</title>
+<meta name="description" content="Check every item at intake for recalls and products banned from sale. Keep a log you can export.">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+  :root{--paper:#F4F7FB;--card:#fff;--ink:#13243A;--muted:#5C6B7E;--line:#D9E1EB;--accent:#1462AE;--soft:#E5EEF8;--gold:#F2AE1C;--skip:#B3261E;--get:#1F7A4D}
+  @media (prefers-color-scheme:dark){:root{--paper:#0E1621;--card:#16212E;--ink:#E5ECF4;--muted:#93A3B6;--line:#283546;--accent:#6AB0F5;--soft:#1C2A3A;--skip:#FF8A80;--get:#6DD39A}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+  a{color:var(--accent)}
+  .wrap{max-width:980px;margin:0 auto;padding:0 20px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+  .brand img{width:84px;height:auto;background:#fff;border-radius:12px;padding:4px 6px}
+  .brand span{font:800 15px Nunito,sans-serif;color:var(--muted)}
+  .brand b{color:var(--accent);font-weight:900;font-size:1.25em;text-decoration:underline 3px var(--gold);text-underline-offset:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 15px "Public Sans",sans-serif;border-radius:12px;padding:12px 18px;text-decoration:none;cursor:pointer;border:0;background:var(--accent);color:#fff}
+  .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+  .hero{padding:36px 0 26px}
+  .eyebrow{display:inline-block;font:800 12px "Public Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);background:var(--soft);padding:5px 10px;border-radius:999px}
+  h1{font:900 clamp(34px,6vw,56px)/1.05 Nunito,sans-serif;margin:14px 0 14px;letter-spacing:-.5px;text-wrap:balance}
+  .lead{font-size:clamp(17px,2.4vw,20px);color:var(--muted);max-width:680px;margin:0 0 22px}
+  .ctas{display:flex;gap:10px;flex-wrap:wrap}
+  section{padding:30px 0}
+  h2{font:900 clamp(26px,4vw,34px)/1.15 Nunito,sans-serif;margin:0 0 16px}
+  .law{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--skip);border-radius:16px;padding:18px 20px}
+  .law p{margin:0}
+  .law small{color:var(--muted)}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;counter-reset:s}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font:900 17px Nunito,sans-serif;margin-bottom:10px}
+  .step b{display:block;font-size:17px;margin-bottom:4px}
+  .step p{margin:0;color:var(--muted)}
+  .demo{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;max-width:520px}
+  .row{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .row i{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none;background:var(--get)}
+  .row.bad{border-color:var(--skip)} .row.bad i{background:var(--skip)} .row.look i{background:var(--gold)}
+  .row b{display:block;font-size:15px} .row small{color:var(--muted)}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  .plan{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px}
+  .plan.pro{border:2px solid var(--accent)}
+  .plan h3{margin:0;font:900 22px Nunito,sans-serif}
+  .price{font:900 40px Nunito,sans-serif}
+  .price small{font:600 15px "Public Sans",sans-serif;color:var(--muted)}
+  .plan ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+  .note{color:var(--muted);font-size:14px;margin-top:12px}
+  form{display:grid;gap:10px;max-width:520px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+  label{font-weight:600;font-size:14px}
+  input{font:16px "Public Sans",sans-serif;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);width:100%}
+  .ok{color:var(--get);font-weight:700}
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
+  summary{font-weight:700;cursor:pointer}
+  footer{padding:30px 0 50px;color:var(--muted);font-size:13px}
+  @media (max-width:480px){.brand span{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a class="brand" href="/"><img src="img/logo-mark.png" alt="SiGi"><span><b>S</b>hould <b>I</b> <b>G</b>et <b>I</b>t?</span></a><a class="btn ghost" href="/#store">Try store mode</a></nav>
+
+  <header class="hero">
+    <span class="eyebrow">For resale, thrift &amp; kids' consignment stores</span>
+    <h1>Keep recalled and banned products off your sales floor.</h1>
+    <p class="lead">Check every item at intake in seconds: scan a barcode or type the brand and model. SiGi flags recalls and products banned from sale, and keeps a log you can export.</p>
+    <div class="ctas"><a class="btn" href="/#store">Try store mode free</a><a class="btn ghost" href="#early">Get early access</a></div>
+  </header>
+
+  <section>
+    <div class="law">
+      <p><b>Selling a recalled product is illegal, new or used.</b> CPSC rules apply to anyone who sells consumer products in the U.S., including secondhand sellers, and some baby products, like inclined sleepers and padded crib bumpers, are banned from sale outright.</p>
+      <small>Source: <a href="https://www.cpsc.gov/Business--Manufacturing/Business-Education/ResaleThrift-Stores-Information-Center/Stop-Online-Sale-of-Recalled-Products" target="_blank" rel="noopener">CPSC Resale and Thrift Stores Information Center</a></small>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>Scan at intake</b><p>Use any phone. Scan barcodes one after another, or type the brand and model from the label.</p></div>
+      <div class="step"><b>See the verdict</b><p>Green: no recalls found. Yellow: check the model number. Red: recalled or banned. Pull it before it hits the floor.</p></div>
+      <div class="step"><b>Keep the record</b><p>Every check is logged with the date, the result and what you did. Export it as a spreadsheet anytime.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What your staff sees</h2>
+    <div class="demo" aria-label="Example intake log">
+      <div class="row bad"><i></i><div><b>Fisher-Price Rock 'n Play Sleeper</b><small>SKIP IT · Inclined infant sleepers are banned from sale · Pulled ✓</small></div></div>
+      <div class="row look"><i></i><div><b>Graco stroller</b><small>CHECK IT · Check the model number on the label</small></div></div>
+      <div class="row"><i></i><div><b>UPPAbaby Vista V2 stroller</b><small>GET IT · No recalls found</small></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Simple pricing</h2>
+    <div class="plans">
+      <div class="plan"><h3>Starter</h3><div class="price">$10<small>/month</small></div>
+        <ul><li>One store</li><li>Unlimited intake checks</li><li>Barcode scanning on any phone</li><li>Exportable intake log</li></ul></div>
+      <div class="plan pro"><h3>Pro</h3><div class="price">$30<small>/month</small></div>
+        <ul><li>Everything in Starter</li><li>Up to 5 staff phones sharing one log</li><li>Daily re-check of your inventory list against new recalls</li><li>Monthly recall report for your records</li></ul></div>
+    </div>
+    <p class="note">Store mode is free to use while SiGi is in early access. Early-access stores keep a launch discount.</p>
+  </section>
+
+  <section id="early">
+    <h2>Get early access</h2>
+    <form id="interest">
+      <div><label for="store">Store name</label><input id="store" maxlength="120" autocomplete="organization" placeholder="e.g. Little Sprouts Consignment"></div>
+      <div><label for="email">Email</label><input id="email" type="email" maxlength="120" autocomplete="email" placeholder="you@store.com"></div>
+      <button class="btn" type="submit">Count me in</button>
+      <p id="msg" hidden></p>
+    </form>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Does SiGi replace checking cpsc.gov?</summary><p>No. SiGi is a fast first check that matches names and barcodes against official CPSC, FDA and NHTSA recall data. It can miss a recall or flag one that isn't yours, so confirm anything flagged on the official notice.</p></details>
+    <details><summary>Do my staff need accounts?</summary><p>Not right now. Store mode runs on the phone and keeps the log there. Shared logs across staff phones come with Pro.</p></details>
+    <details><summary>What happens to my log?</summary><p>It stays on the phone you used until you export or clear it. Export it as a CSV spreadsheet anytime.</p></details>
+  </section>
+
+  <footer>SiGi is not affiliated with the CPSC, FDA or NHTSA. <a href="/">Open the SiGi app</a></footer>
+</div>
+<script>
+  var cfg = {};
+  fetch('/api/config').then(function (r) { return r.json(); }).then(function (c) { cfg = c || {}; }).catch(function () {});
+  document.getElementById('interest').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var store = document.getElementById('store').value.trim(), email = document.getElementById('email').value.trim(), msg = document.getElementById('msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.hidden = false; msg.className = ''; msg.textContent = 'Enter an email so we can reach you.'; return; }
+    fetch('/api/interest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan: 'business', store: store, email: email }) })
+      .then(function () {
+        msg.hidden = false; msg.className = 'ok';
+        msg.textContent = 'Thanks! You\u2019re on the early-access list.' + (cfg.contactEmail ? ' Questions? Email ' + cfg.contactEmail + '.' : '');
+        e.target.querySelector('button').disabled = true;
+      })
+      .catch(function () { msg.hidden = false; msg.textContent = 'Couldn\u2019t send that. Try again in a moment.'; });
+  });
+</script>
+</body>
+</html>
