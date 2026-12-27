@@ -1,0 +1,2425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SiGi v1.0.2</title>
+<meta name="description" content="Check products, food and cars for recalls before you buy, and keep watch over what you own.">
+<meta name="theme-color" content="#F4F7FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1621" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="SiGi · Should I Get It?">
+<meta property="og:description" content="Check for recalls. Shop with confidence.">
+<meta property="og:image" content="img/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sign-in screen, then a one-screen phone app (logo masthead, scrolling panel, 4-tab bar). Palette taken from the SIGI logo; verdicts are store hang-tags. */
+:root{
+  --paper:#F4F7FB; --card:#FFFFFF; --ink:#13243A; --muted:#5C6B7E; --line:#D9E1EB;
+  --accent:#1462AE; --accent-ink:#FFFFFF; --soft:#E5EEF8; --logo-bg:#FFFFFF;
+  --s1:#257de0; --s2:#f47230; --q1:#cce3fd; --q2:#9dc8f7; --q3:#519ced; --q4:#2370cd; --q5:#0f4a96; --q-ink:#13243A;
+  --get:#1F7A4D; --get-bg:#E3F3EA; --check:#9A6200; --check-bg:#FDF1D8; --skip:#B3261E; --skip-bg:#FBE4E1;
+  --display:"Nunito","Arial Rounded MT Bold","Trebuchet MS",sans-serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0E1621; --card:#16212E; --ink:#E5ECF4; --muted:#93A3B6; --line:#283546;
+  --accent:#6AB0F5; --accent-ink:#06192C; --soft:#1C2A3A; --logo-bg:#EEF4FA;
+  --s1:#338ced; --s2:#e76624; --q1:#16314f; --q2:#1b4f8a; --q3:#2370cd; --q4:#519ced; --q5:#9dc8f7; --q-ink:#E5ECF4;
+  --get:#6DD39A; --get-bg:#13291F; --check:#F2BE5C; --check-bg:#2C2414; --skip:#FF8A80; --skip-bg:#33191A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0E1621; --card:#16212E; --ink:#E5ECF4; --muted:#93A3B6; --line:#283546;
+  --accent:#6AB0F5; --accent-ink:#06192C; --soft:#1C2A3A; --logo-bg:#EEF4FA;
+  --s1:#338ced; --s2:#e76624; --q1:#16314f; --q2:#1b4f8a; --q3:#2370cd; --q4:#519ced; --q5:#9dc8f7; --q-ink:#E5ECF4;
+  --get:#6DD39A; --get-bg:#13291F; --check:#F2BE5C; --check-bg:#2C2414; --skip:#FF8A80; --skip-bg:#33191A; color-scheme:dark}
+html,body{height:100%}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;-webkit-text-size-adjust:100%}
+img{max-width:100%}
+
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- sign-in ---------- */
+#auth{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding-block:28px}
+.auth-in{max-width:420px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.logo-card{background:var(--logo-bg);border-radius:28px;padding:18px 18px 6px;display:flex;justify-content:center}
+.logo-card img{width:min(300px,78%);height:auto;display:block}
+.auth-h{font-family:var(--display);font-weight:900;font-size:30px;line-height:1.1;margin:0 0 6px;text-align:center;text-wrap:balance}
+.auth-sub{text-align:center;color:var(--muted);font-size:15px;text-wrap:balance}
+.proof{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.proof b{display:block;font-family:var(--display);font-size:22px;color:var(--ink);font-weight:900}
+.proof div{text-align:center}
+.auth-btns{display:flex;flex-direction:column;gap:10px}
+.btn-claude{display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-claude img{width:24px;height:24px;border-radius:50%}
+.fine{font-size:12.5px;color:var(--muted);text-align:center;text-wrap:balance}
+
+/* ---------- app shell ---------- */
+#app{height:100%;display:flex;flex-direction:column}
+header{padding-block:10px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:var(--paper)}
+.mark{background:var(--logo-bg);border-radius:12px;padding:3px 8px;display:flex}
+.mark img{height:34px;width:auto;display:block}
+.hello{font-size:13px;color:var(--muted);text-align:right;line-height:1.25}
+.hello b{display:block;color:var(--ink);font-size:14px}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panel{padding-block:18px 28px;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h2{font-family:var(--display);font-weight:900;font-size:27px;line-height:1.1;margin:0;text-wrap:balance}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 0;font-weight:700}
+.sub{color:var(--muted);font-size:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 14px var(--body);padding:9px 6px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.field{display:flex;gap:8px}
+input[type=text],select{width:100%;min-width:0;font:500 16px var(--body);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+input[type=text]:focus,select:focus{outline:none;border-color:var(--accent)}
+.btn{font:700 15px var(--body);border:0;border-radius:12px;padding:13px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink);white-space:nowrap;text-decoration:none;text-align:center}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.btn.plain{background:var(--soft);color:var(--ink)}
+.btn.small{padding:8px 12px;font-size:13px;border-radius:10px}
+.btn.danger{background:transparent;color:var(--skip);border:1.5px solid var(--line)}
+.btn:focus-visible,.seg button:focus-visible,.tab:focus-visible,.chip:focus-visible,.item:focus-visible,.hist:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:default}
+.icon-btn{width:48px;flex:none;display:grid;place-items:center;padding:0}
+.hint{font-size:13px;color:var(--muted)}
+.examples{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 13px var(--body);background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 11px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.vrow{display:grid;grid-template-columns:1.2fr 1.4fr .9fr;gap:8px}
+@media (max-width:420px){.vrow{grid-template-columns:1fr 1fr}.vrow select:first-child{grid-column:1/-1}}
+
+/* hang-tag verdict */
+.tag{position:relative;background:var(--card);border-radius:6px 20px 20px 6px;padding:18px 18px 16px 30px;border:1.5px solid var(--vline,var(--line));display:flex;flex-direction:column;gap:8px}
+.tag::before{content:"";position:absolute;left:11px;top:22px;width:10px;height:10px;border-radius:50%;background:var(--paper);border:1.5px solid var(--vline,var(--line))}
+.tag .word{font-family:var(--display);font-weight:900;font-size:42px;line-height:.95;color:var(--vc)}
+.tag .why{font-size:14px}
+.tag.get{--vc:var(--get);--vline:var(--get);background:var(--get-bg)}
+.tag.check{--vc:var(--check);--vline:var(--check);background:var(--check-bg)}
+.tag.skip{--vc:var(--skip);--vline:var(--skip);background:var(--skip-bg)}
+.tag .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+
+.list{display:flex;flex-direction:column;gap:10px}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rc .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rc .t{font-weight:700;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.rc .d{font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.rc .d b{color:var(--ink);font-weight:600}
+.rc a,.link{color:var(--accent);font-weight:600;font-size:13.5px;text-decoration:none}
+.rc a:hover,.link:hover{text-decoration:underline}
+.pill{font:700 10.5px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:5px;background:var(--soft);color:var(--ink)}
+.pill.hot{background:var(--skip);color:var(--card)}
+.pill.warn{background:var(--check);color:var(--card)}
+.pill.ok{background:var(--get);color:var(--card)}
+.strength{display:inline-flex;gap:2px;vertical-align:middle}
+.strength i{width:6px;height:10px;border-radius:2px;background:var(--line)}
+.strength i.on{background:var(--ink)}
+
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;cursor:pointer}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.dot.get{background:var(--get)}.dot.check{background:var(--check)}.dot.skip{background:var(--skip)}
+.item .n{font-weight:700;overflow-wrap:anywhere}
+.item .s{font-size:13px;color:var(--muted)}
+.item button.x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:4px 8px;border-radius:6px}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:20px;text-align:center;color:var(--muted);font-size:14px}
+.note{font-size:12.5px;color:var(--muted)}
+.ai{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14px;display:flex;flex-direction:column;gap:6px}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+
+/* account */
+.me{display:flex;gap:14px;align-items:center}
+.me img{width:56px;height:56px;border-radius:50%;flex:none;background:var(--logo-bg);object-fit:contain}
+.me .nm{font-family:var(--display);font-weight:900;font-size:22px;line-height:1.1;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-family:var(--display);font-weight:900;font-size:26px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.stat.alert b{color:var(--skip)}
+.rows{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rows > div{padding:12px 14px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);font-size:14px}
+.rows > div:first-child{border-top:0}
+.rows > div > span:last-child{color:var(--muted);text-align:right;min-width:0;overflow-wrap:anywhere}
+.hist{border:0;background:var(--card);border-top:1px solid var(--line);width:100%;text-align:left;padding:11px 14px;font:500 14px var(--body);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+.hist:first-child{border-top:0}
+.hist .l{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
+.hist .w{color:var(--muted);font-size:12px;font-family:var(--mono);flex:none}
+
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tab{border:0;background:none;padding:10px 2px 12px;font:600 11.5px var(--body);color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;position:relative}
+.tab svg{width:22px;height:22px}
+.tab[aria-selected="true"]{color:var(--accent)}
+.badge{position:absolute;top:6px;left:calc(50% + 6px);background:var(--skip);color:#fff;font:700 10px var(--body);border-radius:999px;padding:1px 5px;min-width:16px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+
+/* email sign-in */
+.auth-form{display:flex;flex-direction:column;gap:10px}
+.auth-form input[type=email]{width:100%;min-width:0;font:500 16px var(--body);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:13px}
+.auth-form input[type=email]:focus{outline:none;border-color:var(--accent)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.sent{background:var(--get-bg);color:var(--ink);border:1.5px solid var(--get);border-radius:14px;padding:14px;font-size:14px;text-align:center}
+
+/* ---------- scan button ---------- */
+.scan-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px 16px;font-size:16px}
+
+/* ---------- switches ---------- */
+.switch{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.switch:checked{background:var(--accent)}
+.switch:checked::after{transform:translateX(18px)}
+.switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rows label{cursor:pointer}
+
+/* ---------- live scanner ---------- */
+.scanner{position:fixed;inset:0;z-index:50;background:#000;color:#fff;overflow:hidden;touch-action:none}
+.scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-frame{position:absolute;left:12%;top:32%;width:76%;height:24%;border-radius:18px;
+  box-shadow:0 0 0 200vmax rgba(0,0,0,.55);
+  transition:left .18s ease-out,top .18s ease-out,width .18s ease-out,height .18s ease-out,border-color .15s;
+  --corner:#fff}
+.scan-frame .c{position:absolute;width:34px;height:34px;border:4px solid var(--corner);animation:breathe 1.4s ease-in-out infinite}
+.scan-frame .tl{left:-2px;top:-2px;border-right:0;border-bottom:0;border-top-left-radius:16px;--dx:-1;--dy:-1}
+.scan-frame .tr{right:-2px;top:-2px;border-left:0;border-bottom:0;border-top-right-radius:16px;--dx:1;--dy:-1}
+.scan-frame .bl{left:-2px;bottom:-2px;border-right:0;border-top:0;border-bottom-left-radius:16px;--dx:-1;--dy:1}
+.scan-frame .br{right:-2px;bottom:-2px;border-left:0;border-top:0;border-bottom-right-radius:16px;--dx:1;--dy:1}
+@keyframes breathe{0%,100%{transform:translate(0,0)}50%{transform:translate(calc(var(--dx)*7px),calc(var(--dy)*7px))}}
+.scan-frame .laser{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#FF4B3E;box-shadow:0 0 12px 2px rgba(255,75,62,.75);border-radius:2px;animation:sweep 1.8s ease-in-out infinite}
+@keyframes sweep{0%,100%{transform:translateY(-38px);opacity:.35}50%{transform:translateY(38px);opacity:1}}
+.scan-frame.tracking{--corner:#F2AE1C}
+.scan-frame.tracking .c{animation-duration:.5s}
+.scan-frame.locked{--corner:#3DDC84}
+.scan-frame.locked .c{animation:none}
+.scan-frame.locked .laser,.scan-frame.tracking .laser{opacity:0;animation:none}
+.scan-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(14px,env(safe-area-inset-right,0px)) 12px max(14px,env(safe-area-inset-left,0px));
+  background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.scan-title{font:800 17px var(--display);letter-spacing:.01em}
+.scan-tools{display:flex;gap:8px}
+.scan-btn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.scan-btn[aria-pressed="true"]{background:#fff;color:#111}
+#scan-beep .off{display:none}
+#scan-beep[aria-pressed="false"] .on{display:none}
+#scan-beep[aria-pressed="false"] .off{display:block}
+#scan-beep[aria-pressed="false"]{background:rgba(255,255,255,.16);color:#fff}
+.scan-btn:focus-visible,.scan-pill:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.scan-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;
+  padding:28px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 22px) max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.scan-msg{margin:0;font:600 15px var(--body);text-align:center;text-wrap:balance;min-height:1.4em}
+.scan-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.scan-pill{border:1.5px solid rgba(255,255,255,.6);background:rgba(0,0,0,.25);color:#fff;font:600 14px var(--body);padding:10px 16px;border-radius:999px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.scan-frame .c,.scan-frame .laser{animation:none}.scan-frame{transition:none}}
+
+/* scanned product header */
+.scanned{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.scanned svg{flex:none;color:var(--accent)}
+.scanned .t{font-weight:700;overflow-wrap:anywhere;line-height:1.3}
+.scanned .s{font-family:var(--mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+
+/* ---------- live data ---------- */
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--get);margin-right:6px;vertical-align:1px;box-shadow:0 0 0 0 var(--get);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,122,77,.45)}70%{box-shadow:0 0 0 7px rgba(31,122,77,0)}100%{box-shadow:0 0 0 0 rgba(31,122,77,0)}}
+@media (prefers-reduced-motion:reduce){.live-dot{animation:none}}
+.pill.new{background:var(--accent);color:var(--accent-ink)}
+.head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ---------- recall cards with pictures + share ---------- */
+.rc-main{display:flex;gap:12px;align-items:flex-start}
+.rc-text{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.thumb{width:76px;height:76px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line);flex:none}
+.rc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.share-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 13px var(--body);padding:6px 11px;border-radius:999px;cursor:pointer}
+.share-btn:hover{border-color:var(--accent)}
+.share-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item-btns{display:flex;align-items:center;gap:2px}
+.item button.x svg{display:block}
+.pimg{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line);flex:none}
+
+/* ---------- safer alternatives ---------- */
+.alts{display:flex;flex-direction:column;gap:10px;background:var(--card);border:1.5px solid var(--get);border-radius:14px;padding:14px}
+.alts h3{margin:0;color:var(--get)}
+.alts-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ad{font:600 10.5px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.alt-cta,.alt-pick{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:var(--ink);background:var(--get-bg);border-radius:12px;padding:12px 14px}
+.alt-cta b,.alt-pick b{display:block;font-size:15px}
+.alt-cta small,.alt-pick small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.alt-cta:hover,.alt-pick:hover{outline:1.5px solid var(--get)}
+.alt-pick{background:var(--soft)}
+.alt-ok{width:26px;height:26px;border-radius:50%;background:var(--get);color:var(--card);display:grid;place-items:center;font-weight:800;flex:none}
+.ok-note{color:var(--get)!important;font-weight:600}
+.fine-l{font-size:12px;color:var(--muted);margin:0}
+
+/* ---------- interactive scanner ---------- */
+.scan-stage{position:absolute;inset:0;touch-action:none}
+.scan-frame{pointer-events:none}
+.scan-top{gap:8px}
+.scan-mode{display:flex;background:rgba(255,255,255,.16);border-radius:999px;padding:3px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.scan-mode button{border:0;background:transparent;color:#fff;font:700 12.5px var(--body);padding:8px 11px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.scan-mode button[aria-pressed="true"]{background:#fff;color:#111}
+.scan-btn.nudge{animation:nudge 1s ease-in-out infinite;background:#F2AE1C;color:#111}
+@keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.focus-ring{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid #F2AE1C;border-radius:50%;pointer-events:none;opacity:0;z-index:2}
+.focus-ring.go{animation:focusgo .9s ease-out}
+@keyframes focusgo{0%{opacity:1;transform:scale(1.5)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+.scan-zoom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.45);border-radius:999px;padding:6px 12px;opacity:.45;transition:opacity .25s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.scan-zoom.show,.scan-zoom:focus-within{opacity:1}
+.scan-zoom input{width:min(44vw,200px);accent-color:#F2AE1C}
+.zoom-step{border:0;background:rgba(255,255,255,.18);color:#fff;width:30px;height:30px;border-radius:50%;font:700 18px var(--body);cursor:pointer}
+#zoom-val{font:700 12px var(--mono);min-width:38px;text-align:right}
+.scan-tip{margin:0;background:rgba(242,174,28,.95);color:#111;font:600 14px var(--body);padding:9px 14px;border-radius:12px;text-align:center;max-width:420px;animation:tipin .3s ease-out}
+@keyframes tipin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.trip-chip{background:#fff!important;color:#111!important;border-color:#fff!important}
+.trip-chip .t-skip{color:#B3261E}.trip-chip .t-check{color:#9A6200}
+
+/* result card that slides up inside the scanner */
+.peek{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;
+  padding:8px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(18px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:12px;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1);box-shadow:0 -10px 30px rgba(0,0,0,.35);max-height:70%;overflow:auto}
+.peek.open{transform:none}
+.peek-grip{width:42px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+.peek-row{display:flex;gap:12px;align-items:center}
+.peek-thumb{width:58px;height:58px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
+.peek-thumb.ph{background:var(--soft) center/28px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235C6B7E' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8'/%3E%3C/svg%3E")}
+.peek-thumb.sk{background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:shimmer 1.1s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.peek-name{font-weight:800;font-size:16px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.peek-sub{font:12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.peek-why{margin:0;font-size:14.5px}
+.peek-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vpill{font:900 13px var(--display);letter-spacing:.02em;padding:7px 10px;border-radius:9px;white-space:nowrap;flex:none}
+.vpill.get{background:var(--get-bg);color:var(--get);border:1.5px solid var(--get)}
+.vpill.check{background:var(--check-bg);color:var(--check);border:1.5px solid var(--check)}
+.vpill.skip{background:var(--skip);color:#fff;border:1.5px solid var(--skip);animation:pop .4s ease-out}
+.vpill.sm{font-size:11px;padding:4px 7px}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:var(--muted)}
+.steps li{display:flex;align-items:center;gap:10px}
+.steps i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;position:relative}
+.steps li.run{color:var(--ink);font-weight:600}
+.steps li.run i{border-color:var(--accent);border-top-color:transparent;animation:spin .7s linear infinite}
+.steps li.ok{color:var(--ink)}
+.steps li.ok i{background:var(--get);border-color:var(--get)}
+.steps li.ok i::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.peek-meter{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.peek-meter span{margin-right:6px}
+.peek-meter i{width:16px;height:6px;border-radius:3px;background:var(--get)}
+.peek-meter i.found{background:var(--skip)}.peek-meter i.history{background:var(--check)}.peek-meter i.error{background:var(--line)}
+.peek-meter b{margin-left:6px;color:var(--skip)}
+.type-sheet,.trip{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;
+  padding:18px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(18px,env(safe-area-inset-left,0px));box-shadow:0 -10px 30px rgba(0,0,0,.35);animation:sheetin .25s ease-out}
+@keyframes sheetin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.type-sheet form{display:flex;flex-direction:column;gap:12px}
+.type-sheet input{font:600 22px var(--mono);letter-spacing:.06em;text-align:center;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+.trip{max-height:70%;display:flex;flex-direction:column;gap:10px}
+.trip-head{display:flex;justify-content:space-between;align-items:center}
+.trip-head .scan-pill{color:var(--ink);border-color:var(--line);background:var(--soft)}
+.trip-list{overflow:auto;display:flex;flex-direction:column;gap:6px}
+.trip-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:10px 12px;font:600 14px var(--body);text-align:left;cursor:pointer}
+.trip-n{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* what SiGi checked */
+.checks{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+.checks summary,.hist-box summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:10px 0;font-weight:700;list-style:none}
+.checks summary::-webkit-details-marker,.hist-box summary::-webkit-details-marker{display:none}
+.checks summary::after,.hist-box summary::after{content:"\25BE";color:var(--muted)}
+.checks[open] summary::after,.hist-box[open] summary::after{content:"\25B4"}
+.checks ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column}
+.checks li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.checks .ci{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--body);color:#fff;background:var(--get)}
+.checks li.found .ci{background:var(--skip)}.checks li.history .ci{background:var(--check)}.checks li.skipped .ci,.checks li.error .ci{background:var(--line);color:var(--muted)}
+.checks .cl{min-width:0;overflow-wrap:anywhere}
+.checks .cn{font-size:12px;color:var(--muted);text-align:right}
+.checks li.found .cn{color:var(--skip);font-weight:700}
+.checks .fine-l{margin:0 0 10px}
+.hist-box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.hist-box summary{font-weight:600;font-size:14px;color:var(--muted)}
+.hist-box .rc{margin-top:10px}
+
+/* ---------- version + updates ---------- */
+.update-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--accent);color:var(--accent-ink);padding-block:9px;font:600 14px var(--body)}
+.update-bar .btn{background:var(--accent-ink);color:var(--accent)}
+.ver-badge{font:700 13px var(--mono);background:var(--soft);color:var(--accent);padding:3px 8px;border-radius:6px}
+.ver-foot{margin:0;text-align:center;font:600 12px var(--mono);color:var(--muted)}
+.mini-select{width:auto;font-size:14px;padding:7px 10px}
+.news{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+
+/* ---------- latest: visual feed ---------- */
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:2px max(16px,env(safe-area-inset-left,0px))}
+.chips::-webkit-scrollbar{display:none}
+.chips .chip{flex:none;display:inline-flex;align-items:center;gap:6px}
+.chips .chip svg{width:16px;height:16px}
+.week{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.week-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.week-top>div{display:flex;align-items:center;gap:10px}
+.week-n{font:900 46px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.week-l{font-size:13px;color:var(--muted);line-height:1.25}
+.week-alert{border:0;background:var(--skip);color:#fff;font:700 13px var(--body);padding:8px 12px;border-radius:999px;cursor:pointer;animation:pop .5s ease-out}
+.week-ok{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--body);color:var(--get);background:var(--get-bg);padding:7px 11px;border-radius:999px}
+.week-ok svg{width:15px;height:15px}
+.hzbar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px}
+.hzbar i{background:var(--hz);min-width:6px}
+.hzlegend{display:flex;flex-wrap:wrap;gap:6px}
+.hzl{display:inline-flex;align-items:center;gap:5px;border:1.5px solid color-mix(in srgb,var(--hz) 40%,transparent);background:color-mix(in srgb,var(--hz) 10%,var(--card));color:var(--ink);font:600 12.5px var(--body);padding:5px 9px;border-radius:999px;cursor:pointer}
+.hzl svg{width:14px;height:14px;color:var(--hz)}
+.hzl b{color:var(--hz);font-variant-numeric:tabular-nums}
+.hzl.on{background:var(--hz);color:#fff;border-color:var(--hz)}
+.hzl.on svg,.hzl.on b{color:#fff}
+.week-sub{margin:0;font-size:12.5px;color:var(--muted)}
+.art{position:relative;display:grid;place-items:center;overflow:hidden;background:linear-gradient(140deg,color-mix(in srgb,var(--hz) 85%,#000 0%),color-mix(in srgb,var(--hz) 55%,#000));color:rgba(255,255,255,.92)}
+.art svg{width:46%;height:46%;max-width:90px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.2))}
+.art.photo{background:#fff}
+.art.photo svg{display:none}
+.art img{width:100%;height:100%;object-fit:contain;padding:8px}
+.feature{display:grid;grid-template-columns:42% 1fr;border:0;padding:0;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;color:var(--ink);font:inherit;min-height:150px}
+.feature .art{height:100%;min-height:150px}
+.fbody{display:flex;flex-direction:column;gap:6px;padding:14px;min-width:0;justify-content:center}
+.feyebrow{font:800 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--skip)}
+.fname{font:900 18px/1.2 var(--display);overflow-wrap:anywhere}
+.funits{font:700 13px var(--mono);color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);background:var(--card);border-radius:16px;overflow:hidden;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;transition:transform .15s,box-shadow .15s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.tile:active{transform:scale(.98)}
+.tile:focus-visible,.feature:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tile .art{aspect-ratio:4/3;width:100%}
+.tbadges{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px}
+.tb{font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:5px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tb.new{background:var(--accent);color:var(--accent-ink)}
+.tb.mine{background:var(--skip);color:#fff}
+.tbody{display:flex;flex-direction:column;gap:6px;padding:10px 11px 12px;min-width:0}
+.tname{font-weight:800;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tmeta{font:11.5px var(--mono);color:var(--muted)}
+.hz{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;font:700 11px var(--body);color:var(--hz);background:color-mix(in srgb,var(--hz) 12%,var(--card));padding:3px 7px 3px 5px;border-radius:999px}
+.hz svg{width:13px;height:13px}
+
+/* ---------- detail sheet ---------- */
+.sheet-wrap{position:fixed;inset:0;z-index:40;background:rgba(10,15,25,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s}
+.sheet-wrap.open{opacity:1}
+.sheet{position:relative;width:100%;max-width:560px;max-height:88%;overflow:auto;background:var(--paper);border-radius:22px 22px 0 0;
+  padding:8px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 22px) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;transform:translateY(40px);transition:transform .25s cubic-bezier(.2,.9,.3,1.1)}
+.sheet-wrap.open .sheet{transform:none}
+.sheet-x{position:absolute;z-index:3;top:10px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);font-size:22px;cursor:pointer}
+.sheet-art .art{aspect-ratio:16/10;border-radius:16px;width:100%}
+.sheet-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:12px var(--mono);color:var(--muted)}
+.sheet-h{font-size:24px}
+.facts{display:flex;gap:8px;flex-wrap:wrap}
+.facts div{flex:1;min-width:100px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted)}
+.facts b{display:block;font:800 16px var(--display);color:var(--ink)}
+.sheet-block{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.sheet-block p{margin:0}
+.sheet-block.risk{border-left:5px solid var(--hz)}
+.sheet-btns{display:flex;gap:8px;flex-wrap:wrap}
+.sheet-btns .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+@media (prefers-reduced-motion:reduce){.sheet,.peek,.tile{transition:none}.week-alert,.vpill.skip{animation:none}}
+
+/* ---------- sign in ---------- */
+.auth-card{display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.auth-tabs{margin-bottom:2px}
+.auth-title{margin:0;font:900 20px var(--display)}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font:600 13px var(--body);color:var(--muted)}
+.fld input{width:100%;min-width:0;font:500 16px var(--body);color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.fld input:focus{outline:none;border-color:var(--accent)}
+.pw{position:relative}
+.pw input{padding-right:70px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--soft);color:var(--ink);font:700 12px var(--body);padding:7px 10px;border-radius:8px;cursor:pointer}
+.pw-meter{display:flex;align-items:center;gap:10px;font:600 12px var(--body);color:var(--muted)}
+.pw-meter .bars{display:flex;gap:4px;flex:1}
+.pw-meter .bars i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.pw-meter[data-s="1"] .bars i:nth-child(-n+1){background:var(--skip)}
+.pw-meter[data-s="2"] .bars i:nth-child(-n+2){background:var(--check)}
+.pw-meter[data-s="3"] .bars i:nth-child(-n+3){background:var(--get)}
+.pw-meter[data-s="4"] .bars i{background:var(--get)}
+.auth-err{margin:0;background:var(--skip-bg);color:var(--skip);border-radius:10px;padding:9px 12px;font:600 13.5px var(--body)}
+.auth-links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.link-btn{border:0;background:none;color:var(--accent);font:600 14px var(--body);padding:4px 0;cursor:pointer;text-align:left}
+.link-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.google{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--paper);color:var(--ink);border:1.5px solid var(--line)}
+.guest-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:14px;padding:14px}
+.guest-cta p{margin:2px 0 0}
+.danger-zone{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.danger-link{color:var(--skip)}
+.danger-solid{background:var(--skip);color:#fff}
+.pf-email{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+/* ---------- pull to refresh ---------- */
+#app{position:relative}
+.ptr{position:absolute;left:50%;top:58px;z-index:9;transform:translate(-50%,-56px);opacity:0;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:999px;padding:8px 14px 8px 10px;font:600 13px var(--body);pointer-events:none;transition:transform .25s,opacity .25s;white-space:nowrap}
+.ptr.pulling{transition:none}
+.ptr-ic{display:grid;place-items:center;color:var(--accent);transition:transform .15s}
+.ptr.busy .ptr-ic svg{display:none}
+.ptr.busy .ptr-ic::before{content:"";width:16px;height:16px;border:2.5px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+#main{overscroll-behavior-y:contain}
+.fresh{cursor:pointer}
+.fresh::after{content:"  ↻";color:var(--accent);font-weight:700}
+
+/* ---------- pictures ---------- */
+.thumb{width:84px;flex:none;border-radius:12px;overflow:hidden;border:1px solid var(--line);align-self:flex-start}
+.thumb .art{aspect-ratio:1;width:100%}
+.thumb .art svg{width:52%;height:52%}
+.art .ex{position:absolute;left:6px;bottom:6px;font:700 9.5px var(--body);letter-spacing:.03em;text-transform:uppercase;background:rgba(0,0,0,.55);color:#fff;padding:2px 6px;border-radius:4px}
+.thumb .art .ex{left:3px;bottom:3px;font-size:8px;padding:1px 4px}
+.art.example img{object-fit:cover;padding:0}
+.car-hero{margin:0;position:relative;border-radius:16px;overflow:hidden;background:var(--soft);aspect-ratio:16/9;max-height:240px}
+.car-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.car-hero figcaption{position:absolute;left:0;right:0;bottom:0;padding:24px 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;display:flex;flex-direction:column}
+.car-hero figcaption b{font:900 20px var(--display)}
+.car-hero figcaption span{font-size:11.5px;opacity:.85}
+
+/* ---------- trends ---------- */
+.tstats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:620px){.tstats{grid-template-columns:repeat(4,1fr)}}
+.tstat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tstat b{font:900 28px/1.1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tstat .ts-hz{font-size:19px;color:var(--ink)}
+.ts-l{font:700 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ts-d{font-size:12px;color:var(--muted)}
+.ts-d.up,.hb-v em.up{color:var(--skip)}.ts-d.down,.hb-v em.down{color:var(--get)}
+.insights{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:2px max(16px,env(safe-area-inset-left,0px))}
+.insights::-webkit-scrollbar{display:none}
+.insight{flex:0 0 78%;max-width:320px;scroll-snap-align:start;display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--hz);border-radius:14px;padding:12px 14px}
+.insight svg{width:22px;height:22px;flex:none;color:var(--hz);margin-top:2px}
+.insight p{margin:0;font-size:14px}
+.chart-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.cc-t{margin:0;font:800 16px var(--body);letter-spacing:0;text-transform:none;color:var(--ink)}
+.cc-s{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.tbl-btn{font-size:13px;flex:none}
+.chart-card.as-table .viz,.chart-card.as-table .hbars,.chart-card.as-table .legend,.chart-card.as-table .seq-key{display:none}
+.viz{display:block;overflow:visible}
+.viz .ax{stroke:var(--muted);stroke-width:1}
+.viz .grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.viz .tick{fill:var(--muted);font:10.5px var(--body)}
+.viz .tick.yr{fill:var(--ink);font-weight:700}
+.viz .hit{fill:transparent;cursor:pointer}
+.viz .hit:hover{fill:var(--soft);fill-opacity:.5}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink)}
+.legend i,.viz-tip i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbars{display:flex;flex-direction:column;gap:8px}
+.hb{display:grid;grid-template-columns:minmax(0,38%) 1fr auto;gap:10px;align-items:center;font-size:13.5px;cursor:default}
+.hb-l{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-ic svg{width:16px;height:16px;display:block}
+.hb-t{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.hb-t i{display:block;height:100%;background:var(--s1);border-radius:0 5px 5px 0}
+.hb-v{font:700 13px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hb-v em{font-style:normal;font-size:11.5px;font-weight:600;margin-left:4px}
+.tilecell,.heat{fill:var(--soft)}
+:is(.tilecell,.heat).s1{fill:var(--q1)}:is(.tilecell,.heat).s2{fill:var(--q2)}:is(.tilecell,.heat).s3{fill:var(--q3)}:is(.tilecell,.heat).s4{fill:var(--q4)}:is(.tilecell,.heat).s5{fill:var(--q5)}
+.tilecell.me{stroke:var(--ink);stroke-width:2.5}
+.tilelbl{font:700 10px var(--body);fill:var(--q-ink);pointer-events:none}
+.tilelbl.s4,.tilelbl.s5{fill:#fff}
+:root[data-theme="dark"] .tilelbl.s4,:root[data-theme="dark"] .tilelbl.s5{fill:#0E1621}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tilelbl.s4,:root:not([data-theme="light"]) .tilelbl.s5{fill:#0E1621}}
+.viz g[data-tip],.heat{cursor:pointer}
+.seq-key{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
+.seq-key i{width:18px;height:10px;border-radius:2px;background:var(--soft)}
+.seq-key i.s1{background:var(--q1)}.seq-key i.s2{background:var(--q2)}.seq-key i.s3{background:var(--q3)}.seq-key i.s4{background:var(--q4)}.seq-key i.s5{background:var(--q5)}
+.viz-tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--paper);font:12.5px/1.4 var(--body);padding:7px 10px;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:240px}
+.tbl-wrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+.tbl th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:700}
+
+</style>
+</head>
+<body>
+
+<!-- ============ SIGN IN ============ -->
+<section id="auth" class="gut">
+  <div class="auth-in">
+    <div class="logo-card"><img src="img/logo.png" alt="SiGi. Should I Get It? Check for recalls. Shop with confidence." width="640" height="640"></div>
+    <div>
+      <h1 class="auth-h">Know before you buy</h1>
+      <p class="auth-sub">Check products, food and cars against official U.S. recall notices, and keep watch over what you already own.</p>
+    </div>
+    <div class="proof" id="proof">
+      <div><b>CPSC</b>products</div><div><b>FDA</b>food</div><div><b>NHTSA</b>cars &amp; seats</div>
+    </div>
+    <div class="auth-card" id="auth-card">
+      <div class="seg auth-tabs" role="group" aria-label="Sign in or create an account">
+        <button type="button" data-authtab="in" aria-pressed="true">Sign in</button>
+        <button type="button" data-authtab="up" aria-pressed="false">Create account</button>
+      </div>
+      <form class="auth-form" id="auth-form" novalidate>
+        <p class="auth-title" id="auth-title" hidden></p>
+        <div class="fld" id="f-name" hidden><label for="a-name">Your first name</label><input id="a-name" autocomplete="given-name" maxlength="60"></div>
+        <div class="fld"><label for="a-email">Email</label><input type="email" id="a-email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+        <div class="fld" id="f-pass"><label for="a-pass">Password</label>
+          <div class="pw"><input type="password" id="a-pass" autocomplete="current-password" placeholder="At least 8 characters"><button type="button" class="pw-eye" id="pw-eye" aria-label="Show password" aria-pressed="false">Show</button></div>
+          <div class="pw-meter" id="pw-meter" hidden><span class="bars"><i></i><i></i><i></i><i></i></span><span id="pw-label"></span></div>
+        </div>
+        <p class="auth-err" id="auth-err" role="alert" hidden></p>
+        <button class="btn" type="submit" id="auth-go">Sign in</button>
+        <div class="auth-links" id="auth-links">
+          <button type="button" class="link-btn" data-authtab="forgot">Forgot password?</button>
+          <button type="button" class="link-btn" data-authtab="magic">Email me a sign-in link</button>
+        </div>
+        <button type="button" class="link-btn" id="auth-back" data-authtab="in" hidden>← Back to sign in</button>
+      </form>
+      <button class="btn google" type="button" id="google" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>Continue with Google</button>
+    </div>
+    <div class="sent" id="sent" hidden></div>
+    <form class="auth-card auth-form" id="newpass-form" hidden>
+      <p class="auth-title">Set a new password</p>
+      <div class="fld"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" placeholder="At least 8 characters"></div>
+      <div class="fld"><label for="np2">Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
+      <p class="auth-err" id="np-err" role="alert" hidden></p>
+      <button class="btn" type="submit">Save new password</button>
+    </form>
+    <div class="or" id="auth-or">or</div>
+    <button class="btn plain" id="guest">Continue as guest</button>
+    <p class="fine" id="auth-fine">Signed in, your list is private and syncs across your devices. Guest lists stay on this device.</p>
+    <p class="ver-foot">SiGi <span class="app-ver">v1.0.2</span></p>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+<div class="update-bar gut" id="update-bar" hidden><span id="update-text">A new version is ready.</span><button class="btn small" id="update-go">Reload</button></div>
+<header class="gut">
+  <div class="mark"><img src="img/logo-mark.png" alt="SiGi" width="360" height="228"></div>
+  <div class="hello" id="hello"></div>
+</header>
+
+<div class="ptr" id="ptr" aria-hidden="true"><span class="ptr-ic" id="ptr-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span id="ptr-t">Pull to refresh</span></div>
+<main id="main">
+  <section class="panel gut" id="p-check">
+    <div><h2>Thinking of buying something?</h2><p class="hint fresh" style="margin-top:6px"></p></div>
+    <div class="seg" role="group" aria-label="What are you checking">
+      <button id="mode-prod" aria-pressed="true">Product or food</button>
+      <button id="mode-car" aria-pressed="false">Car or truck</button>
+    </div>
+    <div id="prod-form" style="display:flex;flex-direction:column;gap:10px">
+      <form class="field" id="qform">
+        <label class="sr" for="q">Product name, brand, model or barcode</label>
+        <input type="text" id="q" placeholder="Brand, product, model # or barcode" autocomplete="off">
+        <button class="btn icon-btn ghost" type="button" id="scan" aria-label="Scan a barcode" title="Scan a barcode">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+        </button>
+        <button class="btn" type="submit">Check</button>
+      </form>
+      <input type="file" id="barcode-file" accept="image/*" hidden>
+      <button class="btn scan-cta" type="button" id="scan-cta">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+        Scan a barcode in the store
+      </button>
+      <div class="examples" id="examples"></div>
+    </div>
+    <div id="car-form" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="vrow">
+        <label class="sr" for="mk">Make</label><select id="mk"><option value="">Make</option></select>
+        <label class="sr" for="md">Model</label><select id="md" disabled><option value="">Model</option></select>
+        <label class="sr" for="yr">Year</label><select id="yr" disabled><option value="">Year</option></select>
+      </div>
+      <p class="hint">Recalls listed by make, model and year. Some may not apply to one specific car or may already be fixed.</p>
+    </div>
+    <div id="result" class="list" aria-live="polite"></div>
+  </section>
+
+  <section class="panel gut" id="p-mine" hidden>
+    <div class="head-row"><h2>My stuff</h2><button class="btn small ghost" id="share-list" type="button" hidden>Share my list</button></div>
+    <p class="sub">Add what you own. SiGi flags it when a recall matches and marks anything recalled after you added it.</p>
+    <div id="mine-list" class="list"></div>
+    <h3>Add something</h3>
+    <form class="field" id="addform">
+      <label class="sr" for="addq">Product you own</label>
+      <input type="text" id="addq" placeholder="e.g. Graco Milestone car seat" autocomplete="off">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <p class="hint">To add a vehicle, look it up under Check → Car or truck, then tap "I own this, watch it".</p>
+  </section>
+
+  <section class="panel gut" id="p-latest" hidden>
+    <div><h2>Latest recalls</h2><p class="hint fresh" style="margin-top:6px"></p></div>
+    <div id="lt-week"></div>
+    <div class="chips" id="filters"></div>
+    <div id="lt-feature"></div>
+    <div id="latest" class="tiles"></div>
+    <button class="btn ghost" id="more" hidden>Show more</button>
+  </section>
+
+  <section class="panel gut" id="p-trends" hidden>
+    <div><h2>Recall trends</h2><p class="hint fresh" style="margin-top:6px"></p></div>
+    <div id="trends"><div class="loading"><span class="spinner"></span></div></div>
+  </section>
+
+  <section class="panel gut" id="p-account" hidden>
+    <div class="me"><img id="me-av" alt=""><div style="min-width:0"><div class="nm" id="me-name"></div><div class="hint" id="me-mode"></div></div></div>
+    <div class="rows" id="profile-rows" hidden>
+      <div><span>Name</span><span><b id="pf-name"></b> <button class="btn small ghost" type="button" data-prof="name">Edit</button></span></div>
+      <div><span>Email</span><span class="pf-email"><span id="pf-email"></span> <button class="btn small ghost" type="button" data-prof="email">Change</button></span></div>
+      <div><span>Password</span><span><button class="btn small ghost" type="button" data-prof="password">Change password</button></span></div>
+    </div>
+    <div class="guest-cta" id="guest-cta" hidden><div><b>Save your list everywhere</b><p class="hint">Create a free account and your watch list follows you to every device.</p></div><button class="btn small" type="button" id="go-signup">Create account</button></div>
+    <div class="stats">
+      <div class="stat"><b id="st-watch">0</b>watching</div>
+      <div class="stat" id="st-flag-box"><b id="st-flag">0</b>flagged</div>
+      <div class="stat"><b id="st-checks">0</b>checks run</div>
+    </div>
+    <h3>Recent checks</h3>
+    <div class="rows" id="history"></div>
+    <h3>Appearance</h3>
+    <div class="seg" role="group" aria-label="Theme">
+      <button data-theme-set="system" aria-pressed="true">System</button>
+      <button data-theme-set="light" aria-pressed="false">Light</button>
+      <button data-theme-set="dark" aria-pressed="false">Dark</button>
+    </div>
+    <h3>Scanner</h3>
+    <div class="rows">
+      <div><label for="beep-pref">Beep when a barcode scans</label><span><input type="checkbox" class="switch" id="beep-pref" checked></span></div>
+      <div><label for="buzz-pref">Vibrate when a barcode scans</label><span><input type="checkbox" class="switch" id="buzz-pref" checked></span></div>
+    </div>
+    <h3>About SiGi</h3>
+    <div class="rows">
+      <div><span>App version</span><span><b class="app-ver ver-badge">v1.0.2</b></span></div>
+      <div><span id="upd-status">Updates</span><span><button class="btn small ghost" id="upd-check" type="button">Check for updates</button></span></div>
+      <div><span>What changed</span><span><button class="btn small ghost" id="whats-new" type="button">What’s new</button></span></div>
+      <div><label for="state-pick">Your state</label><span><select id="state-pick" class="mini-select"></select></span></div>
+    </div>
+    <h3>Recall data</h3>
+    <div class="rows">
+      <div><span>Updated</span><span id="d-asof">—</span></div>
+      <div><span>Products and food</span><span id="d-prod">—</span></div>
+      <div><span>Cars and trucks</span><span>Live from NHTSA on every check</span></div>
+      <div><span>Vehicles</span><span id="d-makes">—</span></div>
+      <div><span>Sources</span><span><a class="link" href="https://www.cpsc.gov/Recalls" target="_blank" rel="noopener">CPSC</a> · <a class="link" href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener">FDA</a> · <a class="link" href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener">NHTSA</a></span></div>
+    </div>
+    <p class="note">SiGi matches your words against public recall notices. It can miss a recall or flag one that isn't yours, so always confirm the model or lot number on the official notice. Not affiliated with any government agency.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn danger" id="clear-hist">Clear recent checks</button>
+      <button class="btn ghost" id="signout">Sign out</button>
+    </div>
+    <div class="danger-zone" id="danger-zone" hidden>
+      <button class="link-btn" type="button" id="signout-all">Sign out on all devices</button>
+      <button class="link-btn danger-link" type="button" id="delete-acct">Delete my account</button>
+    </div>
+  </section>
+</main>
+
+<nav class="gut" role="tablist" aria-label="Sections">
+  <button class="tab" role="tab" aria-selected="true" data-p="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Check</button>
+  <button class="tab" role="tab" aria-selected="false" data-p="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>My stuff<span class="badge" id="badge" hidden></span></button>
+  <button class="tab" role="tab" aria-selected="false" data-p="latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3"/><path d="M6 21a6 6 0 0 1 12 0z"/></svg>Latest</button>
+  <button class="tab" role="tab" aria-selected="false" data-p="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Trends</button>
+  <button class="tab" role="tab" aria-selected="false" data-p="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</button>
+</nav>
+</div>
+
+<!-- ============ DETAIL SHEET ============ -->
+<div class="sheet-wrap" id="sheet-wrap" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"></div></div>
+
+<!-- ============ INTERACTIVE SCANNER ============ -->
+<div id="scanner" class="scanner" role="dialog" aria-modal="true" aria-label="Barcode scanner" hidden>
+  <div id="scan-stage" class="scan-stage">
+    <video id="scan-video" playsinline muted autoplay></video>
+  </div>
+  <div class="scan-frame" id="scan-frame" aria-hidden="true">
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <span class="laser"></span>
+  </div>
+  <span class="focus-ring" id="focus-ring" aria-hidden="true"></span>
+  <div class="scan-top">
+    <button class="scan-btn" id="scan-close" aria-label="Close scanner">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="scan-mode" role="group" aria-label="Scan mode">
+      <button data-scanmode="one" aria-pressed="true">One item</button>
+      <button data-scanmode="trip" aria-pressed="false">Shopping trip</button>
+    </div>
+    <span class="scan-tools">
+      <button class="scan-btn" id="scan-torch" aria-label="Flashlight" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 2h10l-2 6v12a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V8z"/><path d="M12 12v3"/></svg>
+      </button>
+      <button class="scan-btn" id="scan-beep" aria-label="Sound on scan" aria-pressed="true">
+        <svg class="on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+        <svg class="off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+    </span>
+  </div>
+  <div class="scan-zoom" id="scan-zoom" hidden>
+    <button class="zoom-step" data-zoomstep="-1" aria-label="Zoom out">−</button>
+    <label class="sr" for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="4" step="0.1" value="1">
+    <button class="zoom-step" data-zoomstep="1" aria-label="Zoom in">+</button>
+    <span id="zoom-val">1.0×</span>
+  </div>
+  <div class="scan-bottom">
+    <p class="scan-tip" id="scan-tip" hidden></p>
+    <p class="scan-msg" id="scan-msg" aria-live="polite">Line up the barcode inside the frame</p>
+    <div class="scan-actions">
+      <button class="scan-pill" id="scan-photo">Use a photo</button>
+      <button class="scan-pill" id="scan-type">Type the number</button>
+      <button class="scan-pill trip-chip" id="trip-chip" hidden></button>
+    </div>
+  </div>
+  <div class="peek" id="peek" role="region" aria-live="polite" aria-label="Scan result" hidden></div>
+  <div class="type-sheet" id="type-sheet" hidden>
+    <form id="type-form">
+      <label for="type-num"><b>Type the number under the barcode</b></label>
+      <input id="type-num" inputmode="numeric" autocomplete="off" placeholder="e.g. 0 12345 67890 5">
+      <div class="peek-btns"><button class="btn ghost" type="button" id="type-cancel">Cancel</button><button class="btn" type="submit">Check it</button></div>
+    </form>
+  </div>
+  <div class="trip" id="trip" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* SiGi · Should I Get It?  Front end.
+   Sign-in and saved lists: Supabase (config comes from /api/config).
+   "Ask Claude to compare": POST /api/compare on our own server. */
+(() => {
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = d => { try { return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); } catch(e){ return d; } };
+const ago = iso => { const s=(Date.now()-new Date(iso))/1000; return s<90?'just now':s<3600?Math.round(s/60)+'m ago':s<86400?Math.round(s/3600)+'h ago':Math.round(s/86400)+'d ago'; };
+const SRC = {cpsc:'CPSC', fda:'FDA food', seat:'NHTSA seat', alert:'FDA alert', car:'NHTSA'};
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+const REC = new Map(); // every recall shown on screen, so its Share button can find it
+const since = iso => { const s = (Date.now() - new Date(iso)) / 1000; return isNaN(s) ? '' : s < 60 ? 'just now' : s < 3600 ? Math.round(s/60)+' min ago' : s < 86400 ? Math.round(s/3600)+' h ago' : Math.round(s/86400)+' days ago'; };
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); } catch(e){ return d; } };
+const lsSet = (k, v) => { try { v==null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+let DATA = null, IDX = null, IDF = {}, CONFIG = {}, sb = null;
+const vcache = {};
+let tt;
+function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t);} t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,2600); }
+
+/* ================= theme ================= */
+function applyTheme(t){
+  if (t==='light'||t==='dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  $$('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet===(t||'system')));
+}
+applyTheme(lsGet('sigi-theme', 'system'));
+$$('[data-theme-set]').forEach(b => b.addEventListener('click', () => { lsSet('sigi-theme', b.dataset.themeSet); applyTheme(b.dataset.themeSet); }));
+
+/* ================= auth: email + password, magic link, reset, Google ================= */
+let ME = null; // {mode:'user'|'guest', id, email, name}
+function nameFromEmail(e){ const n = (e||'').split('@')[0].replace(/[._-]+/g,' ').trim(); return n ? n[0].toUpperCase()+n.slice(1) : 'You'; }
+async function enterAs(session){
+  ME = session
+    ? {mode:'user', id:session.user.id, email:session.user.email, name: session.user.user_metadata?.full_name || nameFromEmail(session.user.email)}
+    : {mode:'guest', name:'Guest'};
+  if (!session) lsSet('sigi-guest-mode', true);
+  $('#auth').hidden = true; $('#app').hidden = false;
+  paintProfile();
+  const h = (location.hash||'').slice(1); show(['check','mine','latest','trends','account'].includes(h) ? h : 'check');
+  await initStore();
+}
+function paintProfile(){
+  if (!ME) return;
+  const user = ME.mode === 'user';
+  $('#hello').innerHTML = 'Hi,<b></b>'; $('#hello b').textContent = ME.name.split(' ')[0];
+  $('#me-name').textContent = user ? ME.name : 'Guest';
+  $('#me-mode').textContent = user ? 'Signed in · your list syncs across devices' : 'Guest · your list is saved on this device only';
+  $('#me-av').src = 'img/logo-mark.png';
+  $('#profile-rows').hidden = !user; $('#danger-zone').hidden = !user; $('#guest-cta').hidden = user || !sb;
+  if (user){ $('#pf-name').textContent = ME.name; $('#pf-email').textContent = ME.email; }
+  $('#signout').textContent = user ? 'Sign out' : 'Leave guest mode';
+}
+function showAuth(tab='in'){
+  ME = null; items = []; checks = []; statusCache = [];
+  $('#app').hidden = true; $('#auth').hidden = false; window.scrollTo(0,0);
+  setAuthTab(tab);
+}
+
+let authTab = 'in';
+const AUTH_TEXT = {
+  in:     { go:'Sign in', title:'' },
+  up:     { go:'Create account', title:'' },
+  forgot: { go:'Email me a reset link', title:'Reset your password' },
+  magic:  { go:'Email me a sign-in link', title:'Sign in without a password' },
+};
+function authError(msg){ const el = $('#auth-err'); el.textContent = msg || ''; el.hidden = !msg; }
+function setAuthTab(t){
+  authTab = t; authError(''); $('#sent').hidden = true;
+  $$('.auth-tabs [data-authtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.authtab === t)));
+  $('.auth-tabs').hidden = t === 'forgot' || t === 'magic';
+  $('#auth-title').hidden = !AUTH_TEXT[t].title; $('#auth-title').textContent = AUTH_TEXT[t].title;
+  $('#f-name').hidden = t !== 'up';
+  $('#f-pass').hidden = t === 'forgot' || t === 'magic';
+  $('#pw-meter').hidden = t !== 'up';
+  $('#a-pass').autocomplete = t === 'up' ? 'new-password' : 'current-password';
+  $('#auth-links').hidden = t !== 'in';
+  $('#auth-back').hidden = !(t === 'forgot' || t === 'magic');
+  $('#auth-go').textContent = AUTH_TEXT[t].go;
+  $('#google').hidden = !(CONFIG.googleSignIn && sb) || t === 'forgot' || t === 'magic';
+}
+$$('[data-authtab]').forEach(b => b.addEventListener('click', () => setAuthTab(b.dataset.authtab)));
+$('#pw-eye').addEventListener('click', () => {
+  const show = $('#a-pass').type === 'password';
+  $('#a-pass').type = show ? 'text' : 'password';
+  $('#pw-eye').textContent = show ? 'Hide' : 'Show'; $('#pw-eye').setAttribute('aria-pressed', String(show));
+});
+function pwScore(p){
+  let s = 0; if (p.length >= 8) s++; if (p.length >= 12) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p) && /[^A-Za-z0-9]/.test(p)) s++;
+  return p.length < 8 ? Math.min(s, 1) : Math.max(s, 1);
+}
+$('#a-pass').addEventListener('input', () => {
+  if (authTab !== 'up') return;
+  const p = $('#a-pass').value, s = pwScore(p);
+  $('#pw-meter').dataset.s = p ? s : 0;
+  $('#pw-label').textContent = !p ? '' : p.length < 8 ? `${8 - p.length} more character${8-p.length>1?'s':''}` : ['','Weak','Okay','Good','Strong'][s];
+});
+const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+function friendly(err){
+  const m = String(err?.message || err || '');
+  if (/invalid login credentials/i.test(m)) return 'That email and password don\u2019t match. Check them, or tap "Forgot password?".';
+  if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox for the link we sent when you signed up.';
+  if (/already registered|already been registered|user already exists/i.test(m)) return 'There\u2019s already an account with this email. Sign in instead, or reset your password.';
+  if (/rate limit|too many/i.test(m)) return 'Too many emails in a short time. Wait a few minutes and try again.';
+  if (/password should be|weak password/i.test(m)) return 'Pick a longer password: at least 8 characters, mixing letters and numbers.';
+  if (/network|fetch/i.test(m)) return 'Couldn\u2019t reach the sign-in service. Check your connection.';
+  return m || 'Something went wrong. Try again.';
+}
+function sentNote(html){ const el = $('#sent'); el.innerHTML = html; el.hidden = false; }
+$('#auth-form').addEventListener('submit', async e => {
+  e.preventDefault(); authError('');
+  if (!sb){ authError('Sign-in isn\u2019t set up on this server yet. Continue as a guest for now.'); return; }
+  const email = $('#a-email').value.trim(), pass = $('#a-pass').value, name = $('#a-name').value.trim();
+  if (!validEmail(email)) return authError('Enter a valid email address.');
+  if ((authTab === 'in' || authTab === 'up') && pass.length < (authTab === 'up' ? 8 : 1)) return authError(authTab === 'up' ? 'Your password needs at least 8 characters.' : 'Enter your password.');
+  const btn = $('#auth-go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'One moment…';
+  try {
+    if (authTab === 'in'){
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) throw error;                               // onAuthStateChange signs them in
+    } else if (authTab === 'up'){
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { full_name: name || nameFromEmail(email) }, emailRedirectTo: location.origin } });
+      if (error) throw error;
+      if (data.user && !data.user.identities?.length) throw new Error('already registered');
+      if (!data.session) sentNote(`<b>Check your email.</b> We sent a confirmation link to ${esc(email)}. Tap it to finish creating your account.`);
+    } else if (authTab === 'forgot'){
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+      if (error) throw error;
+      sentNote(`<b>Check your email.</b> If ${esc(email)} has an account, a link to reset your password is on its way.`);
+    } else {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin, shouldCreateUser: false } });
+      if (error) throw error;
+      sentNote(`<b>Check your email.</b> Tap the sign-in link we sent to ${esc(email)}, on this device.`);
+    }
+  } catch(err){ authError(friendly(err)); }
+  finally { btn.disabled = false; btn.textContent = label; }
+});
+$('#google').addEventListener('click', async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin } });
+  if (error) authError(friendly(error));
+});
+/* coming back from a password-reset email */
+function showNewPassword(){
+  $('#app').hidden = true; $('#auth').hidden = false;
+  ['#auth-card','#auth-or','#guest'].forEach(s => $(s).hidden = true);
+  $('#newpass-form').hidden = false; $('#np1').focus();
+}
+$('#newpass-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = $('#np1').value, b = $('#np2').value, err = $('#np-err');
+  const fail = m => { err.textContent = m; err.hidden = false; };
+  if (a.length < 8) return fail('Use at least 8 characters.');
+  if (a !== b) return fail('The two passwords don\u2019t match.');
+  const { data, error } = await sb.auth.updateUser({ password: a });
+  if (error) return fail(friendly(error));
+  $('#newpass-form').hidden = true; ['#auth-card','#auth-or','#guest'].forEach(s => $(s).hidden = false);
+  toast('Password saved. You\u2019re signed in.');
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) enterAs(session);
+});
+$('#guest').addEventListener('click', () => enterAs(null));
+$('#go-signup').addEventListener('click', () => { lsSet('sigi-guest-mode', null); showAuth('up'); });
+$('#signout').addEventListener('click', async () => {
+  lsSet('sigi-guest-mode', null);
+  if (ME?.mode==='user' && sb) await sb.auth.signOut().catch(()=>{});
+  showAuth();
+});
+$('#signout-all').addEventListener('click', async () => {
+  await sb.auth.signOut({ scope:'global' }).catch(()=>{});
+  toast('Signed out on every device'); showAuth();
+});
+/* profile edits, in the bottom sheet */
+$$('[data-prof]').forEach(b => b.addEventListener('click', () => {
+  const kind = b.dataset.prof;
+  const forms = {
+    name: `<h2 class="sheet-h">Your name</h2><div class="fld"><label for="pf-in">First name</label><input id="pf-in" maxlength="60" value="${esc(ME.name)}"></div>`,
+    email: `<h2 class="sheet-h">Change email</h2><p class="hint">We\u2019ll send a confirmation link to the new address. The change takes effect after you tap it.</p><div class="fld"><label for="pf-in">New email</label><input id="pf-in" type="email" inputmode="email" autocomplete="email"></div>`,
+    password: `<h2 class="sheet-h">Change password</h2><div class="fld"><label for="pf-in">New password</label><input id="pf-in" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div><div class="fld"><label for="pf-in2">Type it again</label><input id="pf-in2" type="password" autocomplete="new-password"></div>`,
+  };
+  openSheet(`<form id="pf-form" class="auth-form">${forms[kind]}<p class="auth-err" id="pf-err" hidden></p><button class="btn" type="submit">Save</button></form>`);
+  $('#pf-in').focus();
+  $('#pf-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = $('#pf-in').value.trim(), fail = m => { $('#pf-err').textContent = m; $('#pf-err').hidden = false; };
+    let res;
+    if (kind === 'name'){ if (!v) return fail('Enter a name.'); res = await sb.auth.updateUser({ data: { full_name: v } }); if (!res.error){ ME.name = v; paintProfile(); } }
+    if (kind === 'email'){ if (!validEmail(v)) return fail('Enter a valid email address.'); res = await sb.auth.updateUser({ email: v }, { emailRedirectTo: location.origin }); }
+    if (kind === 'password'){ if (v.length < 8) return fail('Use at least 8 characters.'); if (v !== $('#pf-in2').value) return fail('The two passwords don\u2019t match.'); res = await sb.auth.updateUser({ password: v }); }
+    if (res?.error) return fail(friendly(res.error));
+    closeSheet(); toast(kind === 'email' ? 'Check both inboxes to confirm the change' : 'Saved');
+  });
+}));
+$('#delete-acct').addEventListener('click', () => {
+  openSheet(`<h2 class="sheet-h">Delete your account?</h2>
+    <p>This permanently deletes your account, your watch list and your recent checks. It can\u2019t be undone.</p>
+    <div class="fld"><label for="del-in">Type DELETE to confirm</label><input id="del-in" autocomplete="off" autocapitalize="characters"></div>
+    <p class="auth-err" id="del-err" hidden></p>
+    <button class="btn danger-solid" id="del-go" disabled>Delete my account</button>`);
+  $('#del-in').addEventListener('input', e => $('#del-go').disabled = e.target.value.trim() !== 'DELETE');
+  $('#del-go').addEventListener('click', async () => {
+    const fail = m => { $('#del-err').textContent = m; $('#del-err').hidden = false; };
+    if (!CONFIG.deleteEnabled) return fail('Account deletion isn\u2019t turned on for this app yet. Contact the app owner to delete your account.');
+    $('#del-go').disabled = true;
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch('/api/account/delete', { method:'POST', headers:{ authorization:'Bearer '+(session?.access_token||'') } });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(out.error || 'Couldn\u2019t delete the account.');
+      await sb.auth.signOut().catch(()=>{});
+      closeSheet(); lsSet('sigi-guest-mode', null); showAuth(); toast('Your account was deleted');
+    } catch(e){ fail(e.message); $('#del-go').disabled = false; }
+  });
+});
+
+/* ================= matching ================= */
+const STOP = new Set('the and for with of a an in on to by from inc llc co ltd recalls recall due risk recalled sold about this that are is be or as at its it brand model'.split(' '));
+function toks(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(w => w.length>1 && !STOP.has(w)); }
+function buildIndex(){
+  const df = {};
+  IDX = DATA.products.map(r => {
+    const title = r.title.replace(/\b(recalled )?due to\b.*$/i,'').replace(/;.*$/,'');
+    const set = new Set(toks([title,r.products,r.model,r.type].join(' ')));
+    const b = toks(r.src==='seat' ? r.products : title).filter(w=>!['child','seat'].includes(w));
+    const brand = new Set([...b.slice(0,3), toks(r.products)[0]].filter(Boolean));
+    set.forEach(w => df[w]=(df[w]||0)+1);
+    return {r, set, words:[...set], brand};
+  });
+  for (const w in df) IDF[w] = Math.log(1 + IDX.length/df[w]);
+}
+function search(q, n=6){
+  const digits = q.replace(/\D/g,'');
+  if (/^\d{8,14}$/.test(q.trim().replace(/\s/g,''))) {
+    const bare = digits.replace(/^0+/,'');
+    const hits = IDX.filter(x => (x.r.upc||[]).some(u => u.replace(/\D/g,'').replace(/^0+/,'') === bare));
+    return {upc:digits, hits: hits.map(x => ({r:x.r, cov:1, n:1, branded:true})), strong:[]};
+  }
+  const qt = [...new Set(toks(q))];
+  if (!qt.length) return {hits:[], strong:[], qt};
+  const wq = w => IDF[w] || Math.log(1+IDX.length);
+  const total = qt.reduce((a,w)=>a+wq(w),0);
+  const out = [];
+  for (const x of IDX){
+    let s=0, n=0;
+    for (const w of qt){
+      if (x.set.has(w)) { s+=wq(w); n++; continue; }
+      if (w.length>=4 && x.words.some(v => v.startsWith(w) || (v.length>=5 && w.startsWith(v)))) { s+=wq(w)*0.7; n++; }
+    }
+    if (n) out.push({r:x.r, cov:s/total, n, branded: qt.some(w => x.brand.has(w))});
+  }
+  out.sort((a,b)=> b.cov-a.cov || (b.r.date>a.r.date?1:-1));
+  const top = out[0]?.cov || 0;
+  return {hits: out.filter(h => h.cov >= Math.max(0.45, top*0.6)).slice(0,n), strong: out.filter(h=>h.cov>=0.8), qt};
+}
+function verdictFor(res){
+  const top = res.hits[0], qtLen = (res.qt||[]).length;
+  if (res.upc) return top ? 'skip' : 'none';
+  if (!top) return 'get';
+  if (top.cov < 0.5 || top.n < Math.min(2, qtLen)) return 'get';
+  if (top.cov >= 0.8 && top.branded && res.strong.filter(h=>h.branded).length < 3) return 'skip';
+  return 'check';
+}
+function bars(c){ const k = c>=.8?4:c>=.65?3:c>=.5?2:1; return '<span class="strength" title="Match strength">'+[1,2,3,4].map(i=>`<i class="${i<=k?'on':''}"></i>`).join('')+'</span>'; }
+
+/* ================= check: products ================= */
+function recallCard(r, extra=''){
+  REC.set(r.id, r);
+  const img = `<div class="thumb">${tileArt(r)}</div>`;
+  const fresh = r.src==='alert' || (Date.now() - new Date(r.date+'T12:00:00')) < 3*86400000;
+  return `<article class="rc">
+    <div class="meta"><span class="pill">${SRC[r.src]||'Recall'}</span>${fresh?'<span class="pill new">New</span>':''}<span>${fmtDate(r.date)}</span>${unitsNum(r)?`<span>${fmtUnits(unitsNum(r))} units</span>`:''}${extra}</div>
+    <div class="rc-main">${img}<div class="rc-text">
+      <div class="t">${esc(r.title)}</div>
+      ${r.hazard?`<div class="d"><b>${r.src==='alert'?'Details':'Hazard'}:</b> ${esc(r.hazard)}</div>`:''}
+      ${r.model?`<div class="d"><b>${r.src==='fda'?'Lot / codes':'Models'}:</b> ${esc(r.model)}</div>`:''}
+      ${r.remedy?`<div class="d"><b>What to do:</b> ${esc(r.remedy)}</div>`:''}
+    </div></div>
+    <div class="rc-foot">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Official notice ↗</a>`:'<span></span>'}<button class="share-btn" type="button" data-share="${esc(r.id)}">${SHARE_ICON}Share</button></div>
+  </article>`;
+}
+function recallShareText(r){
+  return [`⚠️ Recall: ${r.title}`, r.hazard && `${r.src==='alert'?'Details':'Hazard'}: ${r.hazard}`, r.remedy && `What to do: ${r.remedy}`, r.url, '', `Checked with SiGi · ${location.origin}`].filter(x => x!==undefined && x!=='' || x==='').join('\n').replace(/\n{3,}/g,'\n\n');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-share]'); if (!b) return;
+  const r = REC.get(b.dataset.share); if (r) share(recallShareText(r), r.title);
+});
+const VERD = { get:['GET IT','get'], check:['CHECK IT','check'], skip:['SKIP IT','skip'], none:['NO MATCH','get'] };
+function tagHTML(v, why, actions=''){
+  const [w,c] = VERD[v];
+  return `<div class="tag ${c}"><div class="word">${w}</div><div class="why">${why}</div>${actions?`<div class="row">${actions}</div>`:''}</div>`;
+}
+let lastQuery = '', lastHits = [];
+function runCheck(q, {log=true}={}){
+  q = q.trim(); if (!q || !DATA) return;
+  const asCode = codeFromScan(q);
+  if (asCode && asCode === q.replace(/[\s-]/g,'')) { runScan(asCode, {log}); return; }
+  lastQuery = q;
+  const res = search(q); lastHits = res.hits;
+  const v = verdictFor(res);
+  let why;
+  if (res.upc) why = res.hits.length ? `Barcode ${esc(res.upc)} appears on a recall notice.` : `Barcode ${esc(res.upc)} isn't on any recall notice. Most notices don't list barcodes, so also search by brand and model.`;
+  else if (v==='skip') why = `A recall closely matches “${esc(q)}”. Compare the model numbers below before you buy.`;
+  else if (v==='check'){
+    const top = res.hits[0], brandHit = res.strong.filter(h=>h.branded).length;
+    if (brandHit >= 3) why = `${brandHit} different recalls match “${esc(q)}”. Find the model number on yours and compare it below.`;
+    else if (top.cov >= 0.8 && !top.branded) why = `${res.strong.length} recall${res.strong.length>1?'s':''} cover this kind of product, but your search doesn't name a recalled brand. Add the brand, or check if yours is one below.`;
+    else why = `Some recalls partly match “${esc(q)}”. They may be a different model, so look closely.`;
+  }
+  else why = `No recalls in the last two years match “${esc(q)}”. That covers CPSC products, FDA Class I food and NHTSA child seats.`;
+  const actions = [
+    res.hits.length && CONFIG.compareEnabled ? `<button class="btn small" id="ask">Ask Claude to compare</button>` : '',
+    `<button class="btn small ghost" id="watch-prod">I own this, watch it</button>`,
+    `<button class="btn small ghost" id="share">Share verdict</button>`].join('');
+  let html = tagHTML(v, why, actions) + `<div id="ai"></div>`;
+  let altCtx = null;
+  if (v==='skip' && res.hits[0]){
+    const top = res.hits[0].r, ix = IDX.find(x => x.r === top);
+    const brand = ix ? ix.brand : new Set();
+    let term = q.split(/\s+/).filter(w => !brand.has(w.toLowerCase().replace(/[^a-z0-9]/g,''))).join(' ').trim();
+    if (!term || /^\d+$/.test(term)) term = top.type || 'product';
+    altCtx = { name:q, term, hazard: top.hazard };
+    html += altSection(altCtx);
+  }
+  if (res.hits.length){
+    html += `<h3>${v==='get'?'Loosely related, probably not yours':res.hits.length===1?'Matching recall':'Closest recalls'}</h3>`;
+    html += res.hits.map(h => recallCard(h.r, bars(h.cov))).join('');
+  }
+  $('#result').innerHTML = html;
+  $('#ask')?.addEventListener('click', askClaude);
+  $('#watch-prod').addEventListener('click', () => addItem({kind:'product', label:q, q}));
+  if (altCtx) wireAlts(altCtx);
+  $('#share').addEventListener('click', () => share(`SiGi says ${VERD[v][0]} for “${q}”. ${res.hits[0]?'Closest recall: '+res.hits[0].r.title+' '+res.hits[0].r.url:'No matching recalls found.'}`));
+  if (log) logCheck({kind:'product', label:q, q, verdict:v});
+}
+async function share(text, title='SiGi'){
+  if (navigator.share){ try { await navigator.share({title, text}); return; } catch(e){ if (e?.name==='AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch(e){ toast('Couldn’t copy. Long-press the text to copy it.'); }
+}
+
+/* Claude double-check, through our server */
+async function askClaude(){
+  const box = $('#ai'), btn = $('#ask');
+  if (ME?.mode!=='user'){ box.innerHTML = `<div class="ai">Sign in to use Ask Claude. It's free for you, and signing in stops strangers from using up the app's AI credit.</div>`; return; }
+  btn.disabled = true;
+  box.innerHTML = `<div class="ai"><span><span class="spinner"></span> Claude is comparing model details…</span></div>`;
+  const cands = lastHits.map(h => ({id:h.r.id, title:h.r.title, products:h.r.products, models_or_lots:h.r.model, type:h.r.type, date:h.r.date}));
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch('/api/compare', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+(session?.access_token||'')}, body: JSON.stringify({query:lastQuery, candidates:cands}) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || 'Claude couldn’t finish that check.');
+    const v = ['skip','check','get'].includes(out?.verdict) ? out.verdict : 'check';
+    const fit = Object.fromEntries((out?.matches||[]).map(m => [m.id, m]));
+    const label = {same:'Same product', maybe:'Maybe', different:'Different'};
+    box.innerHTML = `<div class="ai"><b>Claude's read: ${VERD[v][0]}</b><span>${esc(out?.summary||'')}</span>
+      ${lastHits.map(h => fit[h.r.id] ? `<span class="hint"><span class="pill ${fit[h.r.id].fit==='same'?'hot':fit[h.r.id].fit==='maybe'?'warn':'ok'}">${label[fit[h.r.id].fit]||'?'}</span> ${esc(h.r.title.slice(0,70))}${h.r.title.length>70?'…':''}: ${esc(fit[h.r.id].reason||'')}</span>`:'').join('')}
+      <span class="hint">Claude compared only the notices above. Confirm on the official notice.</span></div>`;
+  } catch(e){
+    box.innerHTML = `<div class="ai">${esc(e.message)}</div>`;
+  } finally { btn.disabled = false; }
+}
+
+/* ================= barcodes: interactive scanner, photo fallback, deep check ================= */
+const ZX_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+let zxingLoad = null;
+const loadZXing = () => window.ZXing ? Promise.resolve() : (zxingLoad ||= new Promise((ok, bad) => { const s=document.createElement('script'); s.src=ZX_URL; s.onload=ok; s.onerror=() => { zxingLoad=null; bad(new Error('zxing')); }; document.head.appendChild(s); }));
+
+const digitsOf = s => String(s||'').replace(/\D/g,'');
+const gtinKey = s => digitsOf(s).replace(/^0+/,'');
+const gtin13 = s => digitsOf(s).replace(/^0+(?=\d{13})/,'').padStart(13,'0');
+function gtinValid(d){
+  if (![8,12,13,14].includes(d.length)) return false;
+  const body = d.slice(0,-1), check = +d.slice(-1);
+  let t = 0; [...body].reverse().forEach((c,i) => t += (+c) * (i%2===0 ? 3 : 1));
+  return (10 - t%10) % 10 === check;
+}
+/* QR codes on packaging often carry a GS1 Digital Link: https://id.gs1.org/01/00012345678905 */
+function codeFromScan(text){
+  const t = String(text||'').trim();
+  const gs1 = t.match(/\/01\/(\d{8,14})(?:\/|\?|$)/); if (gs1) return gs1[1];
+  const d = digitsOf(t);
+  if (/^[\d\s-]+$/.test(t) && d.length>=8 && d.length<=14) return d;
+  return null;
+}
+
+/* ---- feedback: beep, verdict tones, vibrate ---- */
+const prefs = { beep: lsGet('sigi-beep', true), buzz: lsGet('sigi-buzz', true), trip: lsGet('sigi-trip', false) };
+let audioCtx = null;
+function unlockAudio(){ try { audioCtx ||= new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state==='suspended') audioCtx.resume(); } catch(e){} }
+function tone(freq, start, dur, type='square', vol=0.16){
+  const t = audioCtx.currentTime + start, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t+0.01); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function beep(){ if (prefs.beep && audioCtx) try { tone(2200, 0, 0.13); } catch(e){} }
+/* a second sound once the verdict is in: rising = fine, double = look closer, low falling = skip */
+function verdictTone(v){
+  if (!prefs.beep || !audioCtx) return;
+  try {
+    if (v==='skip'){ tone(520, 0, 0.22, 'sawtooth', 0.12); tone(330, 0.24, 0.32, 'sawtooth', 0.12); }
+    else if (v==='check'){ tone(880, 0, 0.1, 'triangle', 0.2); tone(880, 0.16, 0.1, 'triangle', 0.2); }
+    else { tone(990, 0, 0.08, 'sine', 0.2); tone(1480, 0.09, 0.14, 'sine', 0.2); }
+  } catch(e){}
+}
+function buzz(p=70){ if (prefs.buzz && navigator.vibrate) try { navigator.vibrate(p); } catch(e){} }
+function syncPrefUI(){
+  $('#beep-pref').checked = prefs.beep; $('#buzz-pref').checked = prefs.buzz;
+  $('#scan-beep').setAttribute('aria-pressed', prefs.beep);
+  $('#scan-beep').setAttribute('aria-label', prefs.beep ? 'Sound is on. Tap to mute.' : 'Sound is off. Tap to turn on.');
+  $$('[data-scanmode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.scanmode==='trip') === prefs.trip)));
+}
+$('#beep-pref').addEventListener('change', e => { prefs.beep = e.target.checked; lsSet('sigi-beep', prefs.beep); syncPrefUI(); if (prefs.beep){ unlockAudio(); beep(); } });
+$('#buzz-pref').addEventListener('change', e => { prefs.buzz = e.target.checked; lsSet('sigi-buzz', prefs.buzz); syncPrefUI(); });
+$('#scan-beep').addEventListener('click', () => { prefs.beep = !prefs.beep; lsSet('sigi-beep', prefs.beep); syncPrefUI(); if (prefs.beep){ unlockAudio(); beep(); } });
+$$('[data-scanmode]').forEach(b => b.addEventListener('click', () => {
+  prefs.trip = b.dataset.scanmode === 'trip'; lsSet('sigi-trip', prefs.trip); syncPrefUI();
+  scanMsg(prefs.trip ? 'Shopping trip: scan item after item. SiGi keeps a list.' : 'One item: scan, then see the full result.');
+}));
+syncPrefUI();
+
+/* ---- live scanner ---- */
+const SC = { stream:null, raf:0, reader:null, detector:null, last:null, hits:0, done:false, lostTimer:0, track:null, caps:{}, seenAt:0, tipTimer:0, lightTimer:0, trip:[], pinch:null };
+const video = $('#scan-video'), frame = $('#scan-frame');
+const scanMsg = t => { $('#scan-msg').textContent = t; };
+function frameHome(){
+  frame.classList.remove('tracking','locked');
+  const w = innerWidth, h = innerHeight, fw = Math.min(w*0.78, 420), fh = Math.min(fw*0.55, h*0.3);
+  Object.assign(frame.style, { left:(w-fw)/2+'px', top:(h-fh)/2-h*0.06+'px', width:fw+'px', height:fh+'px' });
+}
+function toScreen(pts){
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return null;
+  const sw = video.clientWidth, sh = video.clientHeight, k = Math.max(sw/vw, sh/vh);
+  const ox = (sw - vw*k)/2, oy = (sh - vh*k)/2;
+  return pts.map(p => ({x: p.x*k+ox, y: p.y*k+oy}));
+}
+function trackTo(pts){
+  const s = toScreen(pts); if (!s || !s.length) return;
+  let x0 = Math.min(...s.map(p=>p.x)), x1 = Math.max(...s.map(p=>p.x)), y0 = Math.min(...s.map(p=>p.y)), y1 = Math.max(...s.map(p=>p.y));
+  const minH = Math.max(60, (x1-x0)*0.45);
+  if (y1-y0 < minH){ const cy=(y0+y1)/2; y0=cy-minH/2; y1=cy+minH/2; }
+  const pad = 18, m = 10, W = innerWidth, H = innerHeight;
+  x0 = Math.max(m, x0-pad); y0 = Math.max(m+60, y0-pad); x1 = Math.min(W-m, x1+pad); y1 = Math.min(H-m-150, y1+pad);
+  if (x1-x0 < 80 || y1-y0 < 50) return;
+  Object.assign(frame.style, { left:x0+'px', top:y0+'px', width:(x1-x0)+'px', height:(y1-y0)+'px' });
+  frame.classList.add('tracking');
+  SC.seenAt = Date.now(); hideTip();
+  clearTimeout(SC.lostTimer); SC.lostTimer = setTimeout(() => { if (!SC.done){ frameHome(); SC.last=null; SC.hits=0; } }, 900);
+}
+function onCandidate(text, pts){
+  if (SC.done) return;
+  const code = codeFromScan(text);
+  if (pts?.length) trackTo(pts);
+  if (text === SC.last) SC.hits++; else { SC.last = text; SC.hits = 1; }   // same reading twice, so a blurry frame can't give a wrong number
+  const valid = code ? (code.length===8 || gtinValid(code)) : true;
+  if (!valid) return;
+  if (SC.hits < 2) { scanMsg('Hold steady…'); return; }
+  SC.done = true;
+  frame.classList.remove('tracking'); frame.classList.add('locked');
+  beep(); buzz();
+  scanMsg(code ? `Got it: ${code}` : 'Got it');
+  setTimeout(() => onLocked(text), 260);
+}
+
+/* coaching: tips when nothing is found, and a flashlight hint when it's dark */
+const TIPS = [
+  [5000, 'Move closer so the barcode fills the frame.'],
+  [9000, 'Hold the phone still for a second. Tap the screen to focus.'],
+  [14000, 'Barcode wrinkled or shiny? Tilt the package a little.'],
+  [20000, 'Still stuck? Tap "Type the number" and enter the digits under the bars.'],
+];
+function showTip(t){ const el = $('#scan-tip'); el.textContent = t; el.hidden = false; }
+function hideTip(){ $('#scan-tip').hidden = true; }
+function startCoaching(){
+  SC.seenAt = Date.now(); clearInterval(SC.tipTimer); clearInterval(SC.lightTimer);
+  SC.tipTimer = setInterval(() => {
+    if (SC.done || !SC.stream) return;
+    const idle = Date.now() - SC.seenAt;
+    const tip = TIPS.filter(([ms]) => idle >= ms).pop();
+    if (tip) showTip(tip[1]);
+  }, 1000);
+  const c = document.createElement('canvas'); c.width = c.height = 24; const cx = c.getContext('2d', { willReadFrequently:true });
+  SC.lightTimer = setInterval(() => {
+    if (SC.done || !SC.stream || video.readyState < 2) return;
+    try {
+      cx.drawImage(video, 0, 0, 24, 24);
+      const d = cx.getImageData(0,0,24,24).data; let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += d[i]*0.3 + d[i+1]*0.59 + d[i+2]*0.11;
+      const dark = sum / (d.length/4) < 55;
+      $('#scan-torch').classList.toggle('nudge', dark && !$('#scan-torch').hidden && $('#scan-torch').getAttribute('aria-pressed')!=='true');
+      if (dark && Date.now() - SC.seenAt > 2500) showTip($('#scan-torch').hidden ? 'It\u2019s dark here. Move toward more light.' : 'It\u2019s dark here. Tap the flashlight.');
+    } catch(e){}
+  }, 1200);
+}
+
+async function openScanner(){
+  unlockAudio();
+  if (!navigator.mediaDevices?.getUserMedia){ toast('This browser can\u2019t open the camera. Use a photo instead.'); $('#barcode-file').click(); return; }
+  Object.assign(SC, { done:false, last:null, hits:0 });
+  $('#scanner').hidden = false; document.body.style.overflow = 'hidden';
+  closePeek(); $('#type-sheet').hidden = true; $('#trip').hidden = true; renderTripChip();
+  frameHome(); scanMsg('Starting camera…'); hideTip();
+  try {
+    SC.stream = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} } });
+  } catch(e){
+    scanMsg(e?.name==='NotAllowedError'
+      ? 'Camera access is blocked. Allow the camera for this site in your browser settings, or use a photo.'
+      : 'Couldn\u2019t start the camera. Use a photo or type the number instead.');
+    return;
+  }
+  if ($('#scanner').hidden){ stopStream(); return; }
+  video.srcObject = SC.stream;
+  try { await video.play(); } catch(e){}
+  SC.track = SC.stream.getVideoTracks()[0];
+  try {
+    SC.caps = SC.track.getCapabilities?.() || {};
+    if (SC.caps.focusMode?.includes('continuous')) SC.track.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(()=>{});
+    $('#scan-torch').hidden = !SC.caps.torch; $('#scan-torch').setAttribute('aria-pressed','false');
+    const z = SC.caps.zoom;
+    if (z && z.max > z.min){
+      const zr = $('#zoom'); zr.min = z.min; zr.max = Math.min(z.max, z.min*8); zr.step = z.step || 0.1; zr.value = SC.track.getSettings?.().zoom || z.min;
+      $('#scan-zoom').hidden = false; showZoom();
+    } else $('#scan-zoom').hidden = true;
+  } catch(e){}
+  scanMsg(prefs.trip ? 'Shopping trip: scan item after item.' : 'Line up the barcode inside the frame');
+  startCoaching();
+  startDecoding();
+}
+function resumeScanning(){
+  closePeek();
+  if (!SC.stream){ openScanner(); return; }
+  Object.assign(SC, { done:false, last:null, hits:0 }); frameHome();
+  scanMsg(prefs.trip ? 'Ready for the next item' : 'Line up the barcode inside the frame');
+  startCoaching(); startDecoding();
+}
+async function startDecoding(){
+  cancelAnimationFrame(SC.raf); clearTimeout(SC.raf);
+  const fmts = ['ean_13','ean_8','upc_a','upc_e','code_128','qr_code'];
+  if ('BarcodeDetector' in window){
+    try {
+      const ok = await BarcodeDetector.getSupportedFormats();
+      if (ok.includes('ean_13')){
+        SC.detector ||= new BarcodeDetector({ formats: fmts.filter(f => ok.includes(f)) });
+        let busy = false, lastT = 0;
+        const loop = async t => {
+          if (SC.done || !SC.stream) return;
+          SC.raf = requestAnimationFrame(loop);
+          if (busy || t - lastT < 90 || video.readyState < 2) return;
+          busy = true; lastT = t;
+          try { const found = await SC.detector.detect(video); if (found[0]) onCandidate(found[0].rawValue, found[0].cornerPoints); } catch(e){}
+          busy = false;
+        };
+        SC.raf = requestAnimationFrame(loop);
+        return;
+      }
+    } catch(e){}
+  }
+  try { await loadZXing(); }
+  catch(e){ scanMsg('Couldn\u2019t load the scanner. Check your connection, or type the number.'); return; }
+  if (SC.done || !SC.stream) return;
+  const Z = window.ZXing;
+  if (!SC.reader){
+    const hints = new Map();
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.QR_CODE]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    SC.reader = new Z.BrowserMultiFormatReader(hints, 120);
+  }
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently:true });
+  const tick = () => {
+    if (SC.done || !SC.stream) return;
+    if (video.readyState >= 2 && video.videoWidth){
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+      try {
+        const res = SC.reader.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas))));
+        onCandidate(res.getText(), (res.getResultPoints()||[]).map(p => ({x:p.getX(), y:p.getY()})));
+      } catch(e){ /* nothing in this frame */ }
+    }
+    SC.raf = setTimeout(tick, 110);
+  };
+  tick();
+}
+function stopStream(){
+  cancelAnimationFrame(SC.raf); clearTimeout(SC.raf); clearTimeout(SC.lostTimer); clearInterval(SC.tipTimer); clearInterval(SC.lightTimer);
+  try { SC.reader?.reset(); } catch(e){}
+  SC.stream?.getTracks().forEach(t => t.stop());
+  SC.stream = null; SC.reader = null; SC.track = null; video.srcObject = null;
+}
+function closeScanner(){
+  stopStream(); closePeek();
+  $('#scanner').hidden = true; document.body.style.overflow = '';
+}
+
+/* zoom: slider and pinch, where the camera supports it */
+let zoomHideT = 0;
+function showZoom(){ const el = $('#scan-zoom'); if (el.hidden) return; el.classList.add('show'); clearTimeout(zoomHideT); zoomHideT = setTimeout(() => el.classList.remove('show'), 2600); }
+function setZoom(z){
+  if (!SC.track || !SC.caps.zoom) return;
+  const zr = $('#zoom'); z = Math.max(+zr.min, Math.min(+zr.max, z)); zr.value = z;
+  $('#zoom-val').textContent = (z / (+zr.min || 1)).toFixed(1) + '\u00d7';
+  SC.track.applyConstraints({ advanced:[{ zoom:z }] }).catch(()=>{});
+  showZoom();
+}
+$('#zoom').addEventListener('input', e => setZoom(+e.target.value));
+$$('[data-zoomstep]').forEach(b => b.addEventListener('click', () => setZoom(+$('#zoom').value + (+b.dataset.zoomstep) * (+$('#zoom').max - +$('#zoom').min) / 6)));
+const touches = new Map();
+$('#scan-stage').addEventListener('pointerdown', e => { touches.set(e.pointerId, e); if (touches.size === 2){ const [a,b] = [...touches.values()]; SC.pinch = { d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), z: +$('#zoom').value }; } });
+$('#scan-stage').addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, e);
+  if (touches.size === 2 && SC.pinch){ const [a,b] = [...touches.values()]; const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); setZoom(SC.pinch.z * d / SC.pinch.d); }
+});
+const endTouch = e => { const wasTap = touches.size === 1 && !SC.pinch; touches.delete(e.pointerId); if (touches.size < 2) SC.pinch = null; if (wasTap && e.type === 'pointerup') tapFocus(e); };
+['pointerup','pointercancel'].forEach(t => $('#scan-stage').addEventListener(t, endTouch));
+/* tap to focus: a ring where you tapped, and a focus point where the camera supports it */
+function tapFocus(e){
+  const ring = $('#focus-ring');
+  ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
+  ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+  if (!SC.track) return;
+  const adv = {};
+  if (SC.caps.pointsOfInterest || 'pointsOfInterest' in (SC.track.getSettings?.() || {})) adv.pointsOfInterest = [{ x: e.clientX/innerWidth, y: e.clientY/innerHeight }];
+  if (SC.caps.focusMode?.includes('single-shot')) adv.focusMode = 'single-shot';
+  if (Object.keys(adv).length) SC.track.applyConstraints({ advanced:[adv] }).then(() => setTimeout(() => SC.caps.focusMode?.includes('continuous') && SC.track?.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(()=>{}), 1500)).catch(()=>{});
+  SC.seenAt = Date.now(); hideTip();
+}
+
+/* ---- after a lock: result card inside the scanner ---- */
+const CHECK_STEPS = ['Identifying the product', 'Searching SiGi\u2019s recall list', 'Asking the FDA', 'Asking the CPSC', 'Checking the brand\u2019s recall history'];
+let peekRes = null, peekTimer = 0;
+function closePeek(){ $('#peek').classList.remove('open'); clearInterval(peekTimer); setTimeout(() => { if (!$('#peek').classList.contains('open')) $('#peek').hidden = true; }, 260); }
+function openPeek(html){
+  const p = $('#peek'); p.innerHTML = html; p.hidden = false;
+  requestAnimationFrame(() => p.classList.add('open'));
+}
+function peekLoading(code){
+  openPeek(`<div class="peek-grip"></div>
+    <div class="peek-row"><div class="peek-thumb sk"></div><div style="min-width:0;flex:1"><div class="peek-name">Checking barcode ${esc(code)}</div><div class="peek-sub">This takes a few seconds</div></div></div>
+    <ol class="steps" id="steps">${CHECK_STEPS.map((s,i) => `<li class="${i===0?'run':''}"><i></i>${s}</li>`).join('')}</ol>`);
+  let i = 0;
+  peekTimer = setInterval(() => {
+    const li = $$('#steps li'); if (!li.length) return clearInterval(peekTimer);
+    if (i < li.length - 1){ li[i].className = 'ok'; li[++i].className = 'run'; } else clearInterval(peekTimer);
+  }, 900);
+}
+function peekResult(res){
+  clearInterval(peekTimer);
+  const [word, cls] = VERD[res.v];
+  const name = res.shown ? [res.shown.brand, res.shown.name].filter(Boolean).join(' · ') : 'Unknown product';
+  const thumb = res.shown?.image ? `<img class="peek-thumb" src="${esc(res.shown.image)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'peek-thumb ph'}))">` : `<div class="peek-thumb ph"></div>`;
+  const found = res.checks.filter(c => c.status==='found').length, ran = res.checks.filter(c => ['clear','found','history'].includes(c.status)).length;
+  openPeek(`<div class="peek-grip"></div>
+    <div class="peek-row">${thumb}<div style="min-width:0;flex:1"><div class="peek-name">${esc(name)}</div><div class="peek-sub">Barcode ${esc(res.code)}${res.company && !res.product ? ' · made by '+esc(res.company.name) : ''}</div></div>
+      <span class="vpill ${cls}">${word}</span></div>
+    <p class="peek-why">${res.short}</p>
+    <div class="peek-meter" aria-label="${ran} sources checked"><span>${ran} sources checked</span>${res.checks.filter(c => c.status!=='skipped').map(c => `<i class="${c.status}" title="${esc(c.label)}"></i>`).join('')}${found ? `<b>${found} flagged</b>` : ''}</div>
+    <div class="peek-btns"><button class="btn ghost" id="peek-more">See details</button><button class="btn" id="peek-next">${prefs.trip ? 'Next item' : 'Scan another'}</button></div>`);
+  $('#peek-more').addEventListener('click', () => { closeScanner(); showScanResult(res); });
+  $('#peek-next').addEventListener('click', resumeScanning);
+  if (prefs.trip && res.v === 'get') peekTimer = setTimeout(resumeScanning, 2200); // nothing to worry about: keep moving
+}
+async function onLocked(text){
+  const code = codeFromScan(text);
+  if (!code){ closeScanner(); handleScan(text); return; }
+  clearInterval(SC.tipTimer); clearInterval(SC.lightTimer); hideTip();
+  peekLoading(code);
+  const res = await scanVerdict(code);
+  if (!res || $('#scanner').hidden) return;
+  verdictTone(res.v); buzz(res.v==='skip' ? [90,60,90,60,180] : res.v==='check' ? [60,50,60] : 40);
+  scanMsg(res.v==='skip' ? 'Recall found' : res.v==='check' ? 'Take a closer look' : res.v==='get' ? 'No recalls found' : 'Product not identified');
+  SC.trip.unshift(res); SC.trip = SC.trip.filter((r,i,a) => a.findIndex(x => x.code===r.code) === i).slice(0,40);
+  renderTripChip(); peekRes = res; peekResult(res);
+  logCheck({ kind:'product', label: res.label, q: code, verdict: res.v });
+}
+
+/* shopping trip list */
+function renderTripChip(){
+  const chip = $('#trip-chip'), n = SC.trip.length, bad = SC.trip.filter(r => r.v==='skip').length, look = SC.trip.filter(r => r.v==='check').length;
+  chip.hidden = !n;
+  chip.innerHTML = `${n} scanned${bad ? ` · <b class="t-skip">${bad} skip</b>` : ''}${look ? ` · <b class="t-check">${look} check</b>` : ''}`;
+}
+$('#trip-chip').addEventListener('click', () => {
+  const t = $('#trip');
+  t.innerHTML = `<div class="trip-head"><b>This trip</b><button class="scan-pill" id="trip-close">Done</button></div>
+    <div class="trip-list">${SC.trip.map((r,i) => `<button class="trip-row" data-trip="${i}"><span class="dot ${VERD[r.v][1]}"></span><span class="trip-n">${esc(r.label)}</span><span class="vpill sm ${VERD[r.v][1]}">${VERD[r.v][0]}</span></button>`).join('')}</div>
+    <button class="btn ghost" id="trip-share" style="margin-top:10px">Share this list</button>`;
+  t.hidden = false;
+  $('#trip-close').addEventListener('click', () => t.hidden = true);
+  $$('[data-trip]').forEach(b => b.addEventListener('click', () => { closeScanner(); showScanResult(SC.trip[+b.dataset.trip]); }));
+  $('#trip-share').addEventListener('click', () => share([`My SiGi shopping check: ${SC.trip.length} items`, '', ...SC.trip.map(r => `${r.v==='skip'?'\ud83d\udd34':r.v==='check'?'\ud83d\udfe0':'\ud83d\udfe2'} ${r.label}: ${VERD[r.v][0]}`), '', `Checked with SiGi \u00b7 ${location.origin}`].join('\n'), 'Shopping check'));
+});
+
+/* typing a number without leaving the scanner */
+$('#scan-type').addEventListener('click', () => { $('#type-sheet').hidden = false; $('#type-num').value = ''; $('#type-num').focus(); });
+$('#type-cancel').addEventListener('click', () => { $('#type-sheet').hidden = true; });
+$('#type-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = digitsOf($('#type-num').value);
+  if (v.length < 8 || v.length > 14){ toast('Enter the 8 to 14 digits under the barcode.'); return; }
+  $('#type-sheet').hidden = true; SC.done = true; unlockAudio(); onLocked(v);
+});
+
+$('#scan').addEventListener('click', openScanner);
+$('#scan-cta').addEventListener('click', openScanner);
+$('#scan-close').addEventListener('click', closeScanner);
+$('#scan-photo').addEventListener('click', () => { closeScanner(); $('#barcode-file').click(); });
+$('#scan-torch').addEventListener('click', async e => {
+  const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true';
+  try { await SC.track.applyConstraints({ advanced:[{ torch:on }] }); b.setAttribute('aria-pressed', on); b.classList.remove('nudge'); hideTip(); } catch(err){ toast('Flashlight isn\u2019t available.'); }
+});
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('#scanner').hidden) closeScanner(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !$('#scanner').hidden) closeScanner(); });
+addEventListener('resize', () => { if (!$('#scanner').hidden && !frame.classList.contains('tracking')) frameHome(); });
+
+/* photo fallback */
+$('#barcode-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value=''; if (!f) return;
+  toast('Reading barcode…');
+  try {
+    await loadZXing();
+    const url = URL.createObjectURL(f);
+    const r = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url);
+    URL.revokeObjectURL(url);
+    handleScan(r.getText());
+  } catch(err){ toast('No barcode found. Try a closer, sharper photo.'); }
+});
+
+/* ---- what a scan does ---- */
+function handleScan(text){
+  show('check'); setMode('prod');
+  const code = codeFromScan(text);
+  if (code){ $('#q').value = code; runScan(code); return; }
+  if (/^https?:\/\//i.test(text)){
+    $('#result').innerHTML = tagHTML('none', `That QR code is a web link, not a product barcode: <span style="overflow-wrap:anywhere">${esc(text.slice(0,120))}</span>. Scan the barcode with numbers under it instead.`);
+    return;
+  }
+  $('#q').value = text; runCheck(text);
+}
+const BARCODE_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
+function scannedHeader(code, product, company){
+  const name = product ? [product.brand, product.name].filter(Boolean).join(' · ') : 'Unknown product';
+  const pic = product?.image ? `<img class="pimg" src="${esc(product.image)}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.outerHTML='${BARCODE_ICON.replace(/"/g,'&quot;')}'">` : BARCODE_ICON;
+  const co = company && (!product?.brand || !toks(company.name).some(w => toks(product.brand).includes(w))) ? ` · company: ${esc(company.name)}` : '';
+  return `<div class="scanned">${pic}<div style="min-width:0"><div class="t">${esc(name)}</div><div class="s">Barcode ${esc(code)}${product?.category?' · '+esc(product.category):''}${co}</div></div></div>`;
+}
+/* how well a recall notice matches a product's name (brand words don't count twice) */
+function nameScore(product, r){
+  const brandToks = toks(product.brand);
+  const nameToks = [...new Set(toks(product.name))].filter(w => !brandToks.includes(w)).sort((a,b) => (IDF[b]||9) - (IDF[a]||9)).slice(0,6);
+  if (!nameToks.length) return 0;
+  const words = toks([r.title, r.products, r.model].join(' ')), set = new Set(words);
+  let s = 0, total = 0;
+  for (const w of nameToks){
+    const wt = IDF[w] || 3; total += wt;
+    if (set.has(w)) s += wt; else if (w.length >= 4 && words.some(v => v.startsWith(w) || (v.length >= 5 && w.startsWith(v)))) s += wt*0.7;
+  }
+  return s/total;
+}
+function brandIn(product, r){
+  const b = toks(product.brand).filter(w => w.length > 1); if (!b.length) return false;
+  const words = toks([r.title, r.products, r.firm].join(' '));
+  return b.every(x => words.includes(x) || (x.length >= 4 && words.some(v => v.startsWith(x))));
+}
+const yearsAgo = d => (Date.now() - new Date(d+'T12:00:00')) / (365.25*86400000);
+
+/* the deep check: every source SiGi can ask, then one verdict */
+const verdictCache = new Map();
+async function scanVerdict(code){
+  if (!DATA) return null;
+  const hit = verdictCache.get(code); if (hit && Date.now() - hit.at < 10*60000) return hit.res;
+  const key = gtinKey(code), g13 = gtin13(code);
+  const exact = IDX.filter(x => (x.r.upc||[]).some(u => gtinKey(u) === key)).map(x => x.r);
+  let info = null, serverOk = false;
+  try { const r = await fetch('/api/product/'+encodeURIComponent(code)); if (r.ok){ info = await r.json(); serverOk = true; } } catch(e){}
+  const product = info?.product || null, company = info?.company || null;
+  const seen = new Set(exact.map(r => r.id));
+  for (const r of (info?.recalls || [])) if (r.exact && !seen.has(r.id)){ exact.push(r); seen.add(r.id); }
+
+  // same company: other barcodes from this company's prefix printed on recall notices
+  const sameCo = IDX.filter(x => !seen.has(x.r.id) && (x.r.upc||[]).some(u => { const g = gtin13(u); return g !== g13 && g.slice(0,9) === g13.slice(0,9); })).map(x => x.r);
+
+  // name and brand matches: SiGi's own list (includes FDA alerts from the last weeks) + the server's all-years brand searches
+  const subject = product || (company ? { name:'', brand: company.name } : null);
+  const pool = new Map();
+  if (subject){
+    for (const x of IDX) if (!seen.has(x.r.id) && brandIn(subject, x.r)) pool.set(x.r.id, x.r);
+    for (const r of (info?.recalls || [])) if (!seen.has(r.id) && !pool.has(r.id)) pool.set(r.id, r);
+  }
+  const scored = [...pool.values()].map(r => ({ r, cov: product ? nameScore(product, r) : 0 })).sort((a,b) => b.cov - a.cov || (a.r.date < b.r.date ? 1 : -1));
+  const strong = scored.filter(h => h.cov >= 0.6), related = scored.filter(h => h.cov >= 0.35 && h.cov < 0.6).slice(0,4);
+  const history = scored.filter(h => h.cov < 0.35);
+
+  const checks = [
+    { id:'sigi', label:'SiGi\u2019s recall list: this exact barcode', status: exact.some(r => !r.via) ? 'found' : 'clear', count: exact.length },
+    { id:'company', label: company ? `Other barcodes from ${company.name} on recall notices` : 'Other barcodes from the same company on recall notices', status: sameCo.length ? 'found' : 'clear', count: sameCo.length },
+    { id:'recent', label:'Recent recalls and FDA alerts naming this brand', status: subject ? ([...pool.values()].some(r => !r.via && (Date.now()-new Date(r.date)) < 730*864e5) ? 'found' : 'clear') : 'skipped' },
+    ...((info?.checks) || []).map(c => ({ ...c, status: c.status === 'found' && !(info.recalls||[]).some(r => r.via === c.id && (r.exact || (product ? nameScore(product, r) >= 0.35 : false))) ? 'history' : c.status })),
+  ];
+  if (!serverOk) checks.push({ id:'server', label:'FDA and CPSC full history', status:'error', note:'Couldn\u2019t reach the server' });
+  const order = { found:0, history:1, clear:2, error:3, skipped:4 };
+  checks.sort((a,b) => order[a.status] - order[b.status]);
+
+  const label = (product ? [product.brand, product.name].filter(Boolean).join(' ') : exact[0] ? exact[0].products.split(/[;,(]/)[0] : 'Barcode '+code).slice(0,120);
+  const shown = product || (exact[0] ? { name: exact[0].products.split(/[;,(]/)[0].slice(0,90), brand:'', category:'from the recall notice', image: exact[0].img } : null);
+  const brandName = esc(product?.brand || company?.name || 'this brand');
+  const ran = checks.filter(c => c.status !== 'skipped' && c.status !== 'error').length;
+  let v, why, short;
+  if (exact.length){ v = 'skip'; short = `This exact barcode is on ${exact.length>1 ? exact.length+' recall notices' : 'a recall notice'}.`; why = `${short} Check the lot code or dates on the package against the notice below.`; }
+  else if (strong.length){
+    const recent = strong.filter(h => yearsAgo(h.r.date) <= 3).length;
+    v = 'check'; short = `${strong.length>1 ? strong.length+' recalls' : 'A recall'} from ${brandName} closely match${strong.length>1?'':'es'} this product${recent ? '' : ', but '+(strong.length>1?'they are':'it is')+' more than 3 years old'}.`;
+    why = `No recall lists this barcode. ${short} Compare the size, model or lot code below.`;
+  }
+  else if (product){ v = 'get'; short = `No recalls found. SiGi checked ${ran} sources${history.length ? `, and none of ${brandName}\u2019s ${history.length} past recalls match this product` : ''}.`; why = short; }
+  else if (company){ v = 'none'; short = `Made by ${esc(company.name)}. No recalls match this barcode or company, but SiGi couldn\u2019t identify the exact product.`; why = `${short} Type the product name to search by name.`; }
+  else { v = 'none'; short = `SiGi couldn\u2019t identify this barcode, and it isn\u2019t on any recall notice.`; why = `${short} Type the brand and product name to search by name.`; }
+  if (sameCo.length && v === 'get'){ short += ` ${sameCo.length} other product${sameCo.length>1?'s':''} from this company ${sameCo.length>1?'were':'was'} recalled.`; why = short; }
+
+  let altCtx = null;
+  if (v === 'skip'){
+    let term = product?.category || (product ? toks(product.name).filter(w => !toks(product.brand).includes(w)).slice(0,4).join(' ') : '') || exact[0]?.type || '';
+    if (!term || term === 'Food'){
+      const skip = new Set([...toks(company?.name), ...toks(exact[0]?.firm)]);
+      term = (shown?.name || '').split(/[;,(]/)[0].split(' ').filter(w => !skip.has(w.toLowerCase().replace(/[^a-z0-9]/g,''))).slice(0,4).join(' ') || 'product';
+    }
+    altCtx = { name: label, term, hazard: exact[0]?.hazard || '' };
+  }
+  const res = { code, product, company, shown, label, exact, strong, related, history, sameCo, checks, v, why, short, altCtx };
+  verdictCache.set(code, { at: Date.now(), res });
+  return res;
+}
+function checksHTML(checks, open){
+  const icon = { clear:'\u2713', found:'!', history:'i', skipped:'\u2013', error:'?' };
+  const note = c => c.status==='clear' ? 'No match' : c.status==='found' ? `${c.count||''} found`.trim() : c.status==='history' ? 'Past recalls, none match' : c.status==='skipped' ? 'Not needed for this product' : (c.note || 'Didn\u2019t answer');
+  const ran = checks.filter(c => ['clear','found','history'].includes(c.status)).length;
+  return `<details class="checks" ${open?'open':''}><summary><span>What SiGi checked</span><span class="hint">${ran} of ${checks.length} sources</span></summary>
+    <ul>${checks.map(c => `<li class="${c.status}"><span class="ci">${icon[c.status]}</span><span class="cl">${esc(c.label)}</span><span class="cn">${note(c)}</span></li>`).join('')}</ul>
+    <p class="fine-l">A clear result means no recall notice matched. Recall notices don\u2019t always list every barcode, so check the brand and lot code on anything for a baby or that you eat.</p></details>`;
+}
+function showScanResult(res, {log=false}={}){
+  show('check'); setMode('prod'); $('#q').value = res.code;
+  lastQuery = res.product ? [res.product.brand, res.product.name].filter(Boolean).join(' ') : res.code;
+  lastHits = [...res.exact, ...res.strong.map(h => h.r), ...res.related.map(h => h.r)].map(r => ({ r }));
+  const actions = [
+    lastHits.length && CONFIG.compareEnabled ? `<button class="btn small" id="ask">Ask Claude to compare</button>` : '',
+    res.product ? `<button class="btn small ghost" id="watch-prod">I own this, watch it</button>` : `<button class="btn small ghost" id="type-name">Search by name</button>`,
+    `<button class="btn small ghost" id="share">Share verdict</button>`,
+    `<button class="btn small ghost" id="scan-again">Scan another</button>`].join('');
+  let html = scannedHeader(res.code, res.shown, res.company) + tagHTML(res.v, res.why, actions) + (res.altCtx ? altSection(res.altCtx) : '') + `<div id="ai"></div>`;
+  if (res.exact.length) html += `<h3>Recall notice${res.exact.length>1?'s':''} listing this barcode</h3>` + res.exact.map(r => recallCard(r)).join('');
+  if (res.strong.length) html += `<h3>Recalls that closely match this product</h3>` + res.strong.slice(0,5).map(h => recallCard(h.r, bars(h.cov))).join('');
+  html += checksHTML(res.checks, res.v !== 'skip');
+  if (res.related.length) html += `<h3>Same brand, probably a different product</h3>` + res.related.map(h => recallCard(h.r, bars(h.cov))).join('');
+  if (res.sameCo.length) html += `<h3>Other products from this company that were recalled</h3>` + res.sameCo.slice(0,4).map(r => recallCard(r)).join('');
+  if (res.history.length) html += `<details class="hist-box"><summary>${esc(res.product?.brand || res.company?.name || 'Brand')} recall history: ${res.history.length} past recall${res.history.length>1?'s':''}, none match this product</summary>${res.history.slice(0,10).map(h => recallCard(h.r)).join('')}</details>`;
+  if (!res.product && !res.exact.length) html += `<p class="hint">Barcode lookups come from Open Food Facts, Open Products Facts, UPCitemdb and FDA drug labels. Store brands and new items are often missing.</p>`;
+  $('#result').innerHTML = html;
+  $('#ask')?.addEventListener('click', askClaude);
+  $('#watch-prod')?.addEventListener('click', () => addItem({ kind:'product', label: res.label, q: res.label.slice(0,200) }));
+  $('#type-name')?.addEventListener('click', () => { $('#q').value=''; $('#q').placeholder='Brand and product name'; $('#q').focus(); });
+  $('#scan-again').addEventListener('click', openScanner);
+  if (res.altCtx) wireAlts(res.altCtx);
+  $('#share').addEventListener('click', () => share(`SiGi says ${VERD[res.v][0]} for ${res.label}. ${res.exact[0] ? 'Recall: '+res.exact[0].title+' '+res.exact[0].url : res.short.replace(/<[^>]+>/g,'')}`.trim()));
+  if (log) logCheck({ kind:'product', label: res.label, q: res.code, verdict: res.v });
+}
+let scanSeq = 0;
+async function runScan(code, {log=true}={}){
+  if (!DATA) return;
+  const seq = ++scanSeq;
+  $('#result').innerHTML = scannedHeader(code, null).replace('Unknown product', 'Checking this barcode with every source…') + `<div class="loading"><span class="spinner"></span></div>`;
+  const res = await scanVerdict(code);
+  if (seq !== scanSeq || !res) return;
+  showScanResult(res, {log});
+}
+
+/* ================= safer alternatives (Amazon affiliate) ================= */
+const amazonUrl = term => `https://www.amazon.com/s?k=${encodeURIComponent(term)}${CONFIG.amazonTag ? '&tag='+encodeURIComponent(CONFIG.amazonTag) : ''}`;
+const AMZ = 'rel="sponsored nofollow noopener" target="_blank"';
+function altSection(ctx){
+  return `<section class="alts" id="alts">
+    <div class="alts-head"><h3>Safer alternatives</h3>${CONFIG.amazonTag?'<span class="ad">Affiliate links</span>':''}</div>
+    <a class="alt-cta" href="${amazonUrl(ctx.term)}" ${AMZ}>
+      <span><b>Shop other ${esc(ctx.term.toLowerCase())} brands</b><small>See what else is available on Amazon</small></span><span aria-hidden="true">↗</span></a>
+    ${CONFIG.aiEnabled ? `<button class="btn small ghost" id="alt-ai" type="button">✨ Suggest specific safer picks</button>` : ''}
+    <div id="alt-list" class="list"></div>
+    <p class="fine-l">Always check the model you buy with SiGi before checkout.${CONFIG.amazonTag ? ' As an Amazon Associate, SiGi earns from qualifying purchases.' : ''}</p>
+  </section>`;
+}
+function wireAlts(ctx){
+  const btn = $('#alt-ai'); if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const box = $('#alt-list');
+    if (ME?.mode!=='user' || !sb){ box.innerHTML = `<div class="ai">Sign in to get specific picks from Claude. The Amazon link above works for everyone.</div>`; return; }
+    btn.disabled = true;
+    box.innerHTML = `<div class="ai"><span><span class="spinner"></span> Finding safer picks and checking each one for recalls…</span></div>`;
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const prompt = `A US shopper wanted "${ctx.name}" but it is under a safety recall${ctx.hazard ? ` (${ctx.hazard})` : ''}. Suggest 4 widely sold alternatives in the same category ("${ctx.term}") from other brands, available on Amazon in the US. Prefer established brands with good safety records. Do not suggest the recalled brand.
+Return {"items":[{"name":"Brand and model, as you would search for it on Amazon","why":"one short sentence on why it's a good pick"}]}`;
+      const r = await fetch('/api/ai', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+(session?.access_token||'')}, body: JSON.stringify({ prompt }) });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error || 'Claude couldn’t finish that.');
+      const picks = (out.items || []).filter(x => x?.name).slice(0,4).map(x => ({ ...x, v: verdictFor(search(x.name)) }));
+      const clean = picks.filter(x => x.v === 'get');
+      box.innerHTML = clean.length ? clean.map(x => `
+        <a class="alt-pick" href="${amazonUrl(x.name)}" ${AMZ}>
+          <span class="alt-ok" aria-hidden="true">✓</span>
+          <span style="min-width:0"><b>${esc(x.name)}</b><small>${esc(x.why||'')}</small><small class="ok-note">No recalls in SiGi's data</small></span>
+          <span aria-hidden="true">↗</span></a>`).join('')
+        : `<div class="ai">Every pick Claude suggested had a possible recall, so SiGi is hiding them. Use the Amazon link above and check your choice before you buy.</div>`;
+      if (clean.length < picks.length) box.insertAdjacentHTML('beforeend', `<p class="fine-l">${picks.length-clean.length} suggestion${picks.length-clean.length>1?'s were':' was'} hidden because ${picks.length-clean.length>1?'they':'it'} matched a recall.</p>`);
+      btn.hidden = true;
+    } catch(e){ box.innerHTML = `<div class="ai">${esc(e.message)}</div>`; btn.disabled = false; }
+  });
+}
+
+/* ================= check: vehicles ================= */
+const titleCase = s => s.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase()).replace(/\b(Gmc|Bmw|Ktm|Mci|Gem|Atc|Drv|Kme|Kzrv|Fccc|Ic)\b/g, m => m.toUpperCase());
+function opt(sel, list, ph){ sel.innerHTML = `<option value="">${ph}</option>` + list.map(x=>`<option>${esc(x)}</option>`).join(''); }
+$('#mk').addEventListener('change', () => {
+  const m = $('#mk').value; $('#yr').disabled = true; opt($('#yr'),[], 'Year');
+  if (!m){ $('#md').disabled = true; return; }
+  opt($('#md'), Object.keys(DATA.makes[m].m).sort(), 'Model'); $('#md').disabled = false;
+});
+$('#md').addEventListener('change', () => {
+  const m=$('#mk').value, md=$('#md').value; if(!md) return;
+  opt($('#yr'), DATA.makes[m].m[md].slice().sort().reverse(), 'Year'); $('#yr').disabled=false;
+});
+$('#yr').addEventListener('change', () => { if ($('#yr').value) runCar($('#mk').value, $('#md').value, $('#yr').value); });
+function pickCar(mk, md, yr){
+  setMode('car'); $('#mk').value=mk; $('#mk').dispatchEvent(new Event('change'));
+  $('#md').value=md; $('#md').dispatchEvent(new Event('change')); $('#yr').value=yr;
+}
+function loadMake(mk){
+  const f = DATA.makes[mk]?.f; if (!f) return Promise.resolve(null);
+  return vcache[f] ||= fetch(`data/v/${f}.json`).then(r=>{ if(!r.ok) throw 0; return r.json(); }).catch(()=>{ delete vcache[f]; return null; });
+}
+const carLive = new Map(); // "MAKE|MODEL|YEAR" -> { at, list }
+async function carRecalls(mk, md, yr){
+  const key = `${mk}|${md}|${yr}`, hit = carLive.get(key);
+  if (hit && Date.now() - hit.at < 15*60000) return hit.list;
+  try { // live from NHTSA through our server
+    const r = await fetch(`/api/vehicle?make=${encodeURIComponent(mk)}&model=${encodeURIComponent(md)}&year=${encodeURIComponent(yr)}`);
+    if (r.ok){
+      const d = await r.json();
+      const list = d.recalls.sort((a,b)=> a.d<b.d?1:-1); list.live = true; list.at = d.at; list.photo = d.photo || '';
+      carLive.set(key, { at: Date.now(), list });
+      return list;
+    }
+  } catch(e){}
+  const d = await loadMake(mk); if (!d) return [];   // saved weekly copy if NHTSA is down
+  return (d.models?.[md]?.[yr] || []).map(id => ({id, ...d.campaigns[id]})).sort((a,b)=> a.d<b.d?1:-1);
+}
+function campCard(c, label=''){
+  const rec = { id:'V'+c.id, src:'car', date:c.d, title:`${label ? label+': ' : ''}${c.c} recall (NHTSA ${c.id})`, hazard:c.q || c.s, remedy:c.r, url:`https://www.nhtsa.gov/recalls?nhtsaId=${c.id}` };
+  REC.set(rec.id, rec);
+  const fresh = (Date.now() - new Date(c.d+'T12:00:00')) < 30*86400000;
+  const ph = campCard.photo ? `<div class="thumb"><div class="art photo"><img src="${esc(campCard.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.thumb').remove()"></div></div>` : '';
+  return `<article class="rc"><div class="meta"><span class="pill">NHTSA ${esc(c.id)}</span>${fresh?'<span class="pill new">New</span>':''}<span>${fmtDate(c.d)}</span>${c.n?'<span class="pill hot">Do not drive</span>':''}${c.o?'<span class="pill warn">Park outside</span>':''}${c.ota?'<span class="pill">Fix over the air</span>':''}</div>
+    <div class="rc-main">${ph}<div class="rc-text"><div class="t">${esc(c.c)}</div><div class="d">${esc(c.s)}</div>
+    ${c.q?`<div class="d"><b>Risk:</b> ${esc(c.q)}</div>`:''}${c.r?`<div class="d"><b>Fix:</b> ${esc(c.r)}</div>`:''}</div></div>
+    <div class="rc-foot"><a href="https://www.nhtsa.gov/recalls?nhtsaId=${esc(c.id)}" target="_blank" rel="noopener">NHTSA notice ↗</a><button class="share-btn" type="button" data-share="${esc(rec.id)}">${SHARE_ICON}Share</button></div></article>`;
+}
+async function runCar(mk, md, yr, {log=true}={}){
+  $('#result').innerHTML = `<div class="loading"><span class="spinner"></span></div>`;
+  const list = await carRecalls(mk, md, yr);
+  const label = titleCase(`${yr} ${mk} ${md}`);
+  const severe = list.filter(c=>c.n||c.o).length;
+  const recent = list.filter(c=> c.d >= `${new Date().getFullYear()-1}-01-01`).length;
+  const v = severe ? 'skip' : list.length ? 'check' : 'get';
+  const why = !list.length ? `No safety recalls on file for the ${esc(label)}.`
+    : `${list.length} recall${list.length>1?'s':''} on the ${esc(label)}${severe?`, including ${severe} with a do-not-drive or park-outside warning`:''}${recent?`. ${recent} issued since last January`:''}. Ask the seller for proof each one was fixed, or run the VIN.`;
+  const actions = `<a class="btn small" href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener">Check the exact VIN ↗</a><button class="btn small ghost" id="watch-car">I own this, watch it</button>`;
+  const src = list.live ? `<p class="hint fresh-line"><span class="live-dot"></span>Live from NHTSA · checked ${since(list.at)}</p>` : `<p class="hint">NHTSA didn't answer, so this is SiGi's saved copy from ${fmtDate(DATA.asOf.slice(0,10))}.</p>`;
+  campCard.photo = list.photo;
+  const hero = list.photo ? `<figure class="car-hero"><img src="${esc(list.photo)}" alt="${esc(titleCase(mk+' '+md))}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><figcaption><b>${esc(label)}</b><span>Photo of a recent ${esc(titleCase(mk+' '+md))}, from Wikipedia</span></figcaption></figure>` : '';
+  $('#result').innerHTML = hero + tagHTML(v, why, actions) + src + (list.length?`<h3>Recalls, newest first</h3>`:'') + list.map(c => campCard(c, label)).join('');
+  $('#watch-car').addEventListener('click', () => addItem({kind:'car', label, make:mk, model:md, year:yr}));
+  if (log) logCheck({kind:'car', label, make:mk, model:md, year:yr, verdict:v});
+}
+
+/* ================= storage: Supabase when signed in, this browser for guests ================= */
+let items = [], checks = [], store = null;
+const ITEM_COLS = 'id,kind,label,q,make,model,year,added';
+const CHECK_COLS = 'id,kind,label,q,make,model,year,verdict,at';
+function guestData(){ return lsGet('sigi-guest', {items:[], checks:[]}); }
+async function initStore(){
+  store = null;
+  if (ME.mode==='user' && sb){
+    const reload = async () => {
+      const [a, b] = await Promise.all([
+        sb.from('watch_items').select(ITEM_COLS).order('created_at', {ascending:false}),
+        sb.from('checks').select(CHECK_COLS).order('at', {ascending:false}).limit(30)]);
+      if (a.error || b.error){ toast('Couldn’t load your saved list. Check your connection.'); return; }
+      items = a.data; checks = b.data; renderMine(); renderAccount();
+    };
+    store = {
+      reload,
+      add: async it => { const t = it.list==='history' ? 'checks' : 'watch_items'; const {list, ...row} = it; const { error } = await sb.from(t).insert(row); if (error) throw error; await reload(); },
+      del: async (id, list) => { const { error } = await sb.from(list==='history'?'checks':'watch_items').delete().eq('id', id); if (error) throw error; await reload(); },
+      clearChecks: async () => { await sb.from('checks').delete().eq('user_id', ME.id); await reload(); },
+    };
+    // move a guest list on this device into the account
+    const g = guestData();
+    if (g.items.length || g.checks.length){
+      for (const it of g.items) await sb.from('watch_items').insert({kind:it.kind,label:it.label,q:it.q,make:it.make,model:it.model,year:it.year,added:it.added}).then(()=>{});
+      lsSet('sigi-guest', null); toast('Moved your guest list into your account');
+    }
+    await reload();
+    return;
+  }
+  const g = guestData(); items = g.items; checks = g.checks;
+  const save = () => lsSet('sigi-guest', {items, checks});
+  store = {
+    reload: async () => {},
+    add: async it => { (it.list==='history'?checks:items).unshift(it); save(); renderMine(); renderAccount(); },
+    del: async id => { items = items.filter(x=>x.id!==id); checks = checks.filter(x=>x.id!==id); save(); renderMine(); renderAccount(); },
+    clearChecks: async () => { checks = []; save(); renderAccount(); },
+  };
+  renderMine(); renderAccount();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) store?.reload(); });
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : 'g'+Date.now().toString(36)+Math.random().toString(36).slice(2));
+async function addItem(it){
+  if (!store){ toast('Still loading. Try again in a second.'); return; }
+  if (items.some(x => x.label.toLowerCase()===it.label.toLowerCase())) { toast('Already in My stuff'); return; }
+  Object.assign(it, {added:new Date().toISOString().slice(0,10)});
+  if (ME.mode!=='user') it.id = newId();
+  try { await store.add(it); toast('Added to My stuff'); } catch(e){ toast('Couldn’t save that. Try again.'); }
+}
+async function logCheck(h){
+  if (!store) return;
+  h.list = 'history';
+  if (ME.mode==='user'){ sb.from('checks').delete().eq('label', h.label).then(() => store.add(h)).catch(()=>{}); return; }
+  checks = checks.filter(x => x.label.toLowerCase()!==h.label.toLowerCase()).slice(0,29);
+  Object.assign(h, {id:newId(), at:new Date().toISOString()});
+  store.add(h);
+}
+
+/* ================= my stuff ================= */
+let statusCache = [], renderSeq = 0, mineShare = null;
+$('#share-list').addEventListener('click', () => {
+  if (!mineShare) return;
+  const rows = mineShare.snapshot.map((it,i) => ({ it, s: mineShare.st[i] })).sort((a,b) => ({skip:0,check:1,get:2}[a.s.v]??2) - ({skip:0,check:1,get:2}[b.s.v]??2));
+  const flagged = rows.filter(x => x.s.v !== 'get').length;
+  const lines = rows.map(({it, s}) => `${s.v==='skip'?'🔴':s.v==='check'?'🟠':'🟢'} ${it.label}: ${s.text}${s.top?.url ? '\n   '+s.top.url : ''}`);
+  share([`My SiGi recall check: ${flagged} of ${rows.length} item${rows.length>1?'s':''} flagged`, '', ...lines, '', `Check yours with SiGi · ${location.origin}`].join('\n'), 'My recall list');
+});
+async function itemStatus(it){
+  if (it.kind==='car'){
+    const list = await carRecalls(it.make, it.model, it.year);
+    const fresh = list.filter(c=>c.d>=it.added).length;
+    return {v: list.some(c=>c.n||c.o)?'skip':list.length?'check':'get',
+      text: list.length ? `${list.length} recall${list.length>1?'s':''}${fresh?` · ${fresh} new since added`:''}` : 'No recalls on file',
+      top: list[0] ? { title: `${list[0].c} (NHTSA ${list[0].id})`, url: `https://www.nhtsa.gov/recalls?nhtsaId=${list[0].id}` } : null};
+  }
+  const res = search(it.q || it.label, 4); let v = verdictFor(res); if (v==='none') v='get';
+  const fresh = v!=='get' ? res.hits.filter(h=>h.r.date>=it.added && h.cov>=.5).length : 0;
+  return {v, text: (v==='skip'?'Recall matches':v==='check'?'Possible recall, check the model':'No recalls found') + (fresh?` · ${fresh} new since added`:''),
+    top: v!=='get' && res.hits[0] ? { title: res.hits[0].r.title, url: res.hits[0].r.url } : null};
+}
+async function renderMine(){
+  const el = $('#mine-list');
+  if (!DATA) return;
+  const seq = ++renderSeq;
+  if (!items.length){ $('#share-list').hidden = true; el.innerHTML = `<div class="empty">Nothing here yet. Add your kids' car seat, your car, the space heater. Anything you'd want to hear about.</div>`; $('#badge').hidden=true; statusCache=[]; renderAccount(); return; }
+  const snapshot = items.slice();
+  const st = await Promise.all(snapshot.map(itemStatus));
+  if (seq !== renderSeq) return;
+  statusCache = st;
+  const alerts = st.filter(s=>s.v!=='get').length;
+  el.innerHTML = snapshot.map((it,i) => `
+    <div class="item" tabindex="0" data-i="${i}"><span class="dot ${st[i].v}"></span>
+      <div style="min-width:0"><div class="n">${esc(it.label)}</div><div class="s">${it.kind==='car'?'Vehicle · ':''}${esc(st[i].text)}</div></div>
+      <span class="item-btns"><button class="x" data-ishare="${i}" aria-label="Share ${esc(it.label)}">${SHARE_ICON}</button><button class="x" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.label)}">×</button></span></div>`).join('');
+  $('#share-list').hidden = false;
+  $('#badge').textContent = alerts; $('#badge').hidden = !alerts;
+  el.querySelectorAll('.item').forEach(row => {
+    const open = () => openEntry(snapshot[+row.dataset.i]);
+    row.addEventListener('click', e => { if (!e.target.closest('[data-del],[data-ishare]')) open(); });
+    row.addEventListener('keydown', e => { if (e.key==='Enter' && !e.target.closest('[data-del],[data-ishare]')) open(); });
+  });
+  el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => store.del(b.dataset.del).catch(()=>toast('Couldn’t remove that. Try again.'))));
+  el.querySelectorAll('[data-ishare]').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.ishare, it = snapshot[i], s2 = st[i];
+    share([`${it.label}: ${s2.text}`, s2.top && `Recall: ${s2.top.title}`, s2.top?.url, '', `Checked with SiGi · ${location.origin}`].filter(x => x!==null && x!==undefined).join('\n'), it.label);
+  }));
+  mineShare = { snapshot, st };
+  renderAccount();
+}
+function openEntry(it){
+  show('check');
+  if (it.kind==='car'){ pickCar(it.make, it.model, it.year); runCar(it.make, it.model, it.year, {log:false}); }
+  else { setMode('prod'); $('#q').value = it.q || it.label; runCheck(it.q || it.label, {log:false}); }
+}
+$('#addform').addEventListener('submit', e => { e.preventDefault(); const v=$('#addq').value.trim(); if(!v) return; addItem({kind:'product', label:v, q:v}); $('#addq').value=''; });
+
+/* ================= latest: visual feed ================= */
+const ico = (d, sw=2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const HZ = [
+  { k:'fire',     label:'Fire & burns',   color:'#E4572E', re:/fire|burn|overheat|flame|scald|ignit/i, d:'M12 3c1 3 4.5 4.5 4.5 9a4.5 4.5 0 0 1-9 0c0-2 .9-3.3 1.9-4.4.2 1.8 1.1 2.8 2.1 2.8 0-3.2-1-5 .5-7.4z' },
+  { k:'germ',     label:'Bacteria',       color:'#7B5EA7', re:/listeria|salmonella|e\.?\s?coli|botuli|bacteri|cronobacter|hepatitis|microb|mold|pathogen|contaminat/i, d:'M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1' },
+  { k:'allergen', label:'Allergens',      color:'#C2410C', re:/undeclared|allergen|peanut|tree nut|almond|cashew|walnut|sesame|soy\b|milk|wheat|egg\b|gluten|shellfish/i, d:'M12 21V8M12 8c-2.2-.6-3.4-2.4-3.4-4.6 2.2 0 3.4 1.6 3.4 3.4M12 8c2.2-.6 3.4-2.4 3.4-4.6-2.2 0-3.4 1.6-3.4 3.4M12 13c-2.2-.6-3.4-2.4-3.4-4.6M12 13c2.2-.6 3.4-2.4 3.4-4.6M12 18c-2.2-.6-3.4-2.4-3.4-4.6M12 18c2.2-.6 3.4-2.4 3.4-4.6' },
+  { k:'shock',    label:'Electric shock', color:'#B88600', re:/shock|electrocut/i, d:'M13 2 4 14h7l-1 8 9-12h-7z' },
+  { k:'choke',    label:'Choking',        color:'#0E7490', re:/chok|aspirat|swallow|ingest|small part|magnet|button batter/i, d:'M5 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0' },
+  { k:'injury',   label:'Injury',         color:'#BE123C', re:/injur|lacerat|fall|tip.?over|entrap|crush|pinch|amputat|strangul|suffoc|drown|impact|cut\b|fractur|head/i, d:'M4.6 14.6 14.6 4.6a3 3 0 0 1 4.2 0l.6.6a3 3 0 0 1 0 4.2L9.4 19.4a3 3 0 0 1-4.2 0l-.6-.6a3 3 0 0 1 0-4.2zM10 10h.01M14 14h.01M12 12h.01' },
+  { k:'poison',   label:'Poisoning',      color:'#15803D', re:/poison|lead\b|toxic|chemical|methanol|carbon monoxide|benzene|heavy metal|overdose|child.?resistant/i, d:'M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9' },
+  { k:'other',    label:'Other risk',     color:'#475569', re:/./, d:'M12 3 2 20h20zM12 9v5M12 17h.01' },
+];
+const CATS = [
+  { k:'kids',    label:'Kids & baby',  re:/toy|infant|child|nursery|baby|crib|stroller|teeth|kid|bassinet|pacifier|bib\b|youth/i, d:'M8 8a4 4 0 1 1 8 0a4 4 0 1 1-8 0M12 12v8M9 20h6M10.5 7h.01M13.5 7h.01' },
+  { k:'food',    label:'Food',         re:/./, test: r => r.src==='fda' || (r.src==='alert' && !/drug|tablet|capsule|supplement|device|cosmetic/i.test(r.title)), d:'M12 7c-3-2-8 0-7 5 .5 4 3 8 5 8 1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 4.5-4 5-8 1-5-4-7-7-5zM12 7c0-2 1-4 3-4' },
+  { k:'medicine',label:'Medicine',     re:/drug|tablet|capsule|supplement|pill|vitamin|medic|cosmetic|sanitizer|sunscreen/i, d:'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7zM7 7l7 7' },
+  { k:'power',   label:'Batteries & tech', re:/batter|charger|power bank|e-?bike|scooter|lithium|electronic|cable|adapter|phone|laptop|heater/i, d:'M3 8h15v8H3zM21 11v2M10 9.5 8 12h3l-2 2.5' },
+  { k:'home',    label:'Home & kitchen', re:/appliance|kitchen|furniture|dresser|home|household|cook|lamp|light|chair|table|bed|mattress|blender|fryer|cabinet/i, d:'M3 10 12 3l9 7v10H3zM9 20v-6h6v6' },
+  { k:'outdoor', label:'Outdoor & sports', re:/bike|bicycle|helmet|outdoor|sport|recreation|camp|fitness|boat|atv|grill|pool|trampoline|hunting/i, d:'M5.5 17.5m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M18.5 17.5m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M5.5 17.5 9 9h6l3.5 8.5M12 17.5 9 9M14 6h3' },
+  { k:'other',   label:'Other',        re:/./, d:'M12 3 2 20h20zM12 9v5M12 17h.01' },
+];
+const FOOD_ICONS = [
+  [/beef|pork|chicken|turkey|sausage|meat|ham\b|bacon|jerky|poultry/i, 'M15.5 4.5a5 5 0 0 1 0 7L11 16l-1.5-1.5L6 18a2 2 0 1 1-2-2l3.5-3.5L6 11l4.5-4.5a5 5 0 0 1 5-2z'],
+  [/fish|salmon|tuna|shrimp|crab|oyster|sprat|seafood|clam/i, 'M3 12c3-5 9-6 13-2l5-3v10l-5-3c-4 4-10 3-13-2zM8 11h.01'],
+  [/milk|cheese|yogurt|cream|dairy|butter|ice cream/i, 'M8 3h8v3l2 4v11H6V10l2-4zM6 13h12'],
+  [/lettuce|salad|spinach|sprout|kale|greens|herb|cilantro|vegetable|produce|cucumber|onion|pepper/i, 'M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l9-9'],
+  [/bread|bakery|cake|cookie|muffin|tortilla|bagel|pastry|flour|cracker/i, 'M4 11a4 4 0 0 1 4-4h8a4 4 0 0 1 1 7.9V20H7v-5.1A4 4 0 0 1 4 11z'],
+  [/juice|drink|beverage|water|soda|tea\b|coffee|kombucha/i, 'M6 3h12l-1.5 18h-9zM6.5 8h11'],
+  [/candy|chocolate|snack|chip|bar\b|nut|almond|pretzel|popcorn/i, 'M7 7l10 10M5 9l4-4 10 10-4 4zM3 11l2-2M19 15l2-2'],
+  [/sauce|relish|salsa|jam|soup|spice|seasoning|dressing|honey|oil\b/i, 'M9 3h6v3H9zM8 6h8v3l1 2v10H7V11l1-2z'],
+];
+const foodIcon = r => (FOOD_ICONS.find(([re]) => re.test(`${r.products} ${r.title}`)) || [0, CATS[1].d])[1];
+const hazardOf = r => { const t = `${r.hazard} ${r.title}`; return HZ.find(h => h.re.test(t)); };
+const catOf = r => { if (r.src==='seat') return CATS[0]; const t = `${r.type} ${r.title} ${r.products}`; return CATS.find(c => c.test ? c.test(r) && !CATS[0].re.test(t) : c.re.test(t)) || CATS[CATS.length-1]; };
+/* turn a long notice title into "what" (the product) and "who" (the company) */
+function nameParts(r){
+  const t = (r.title || '').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+  let what = '', who = r.firm || '';
+  const recalled = t.match(/^(.+?)\s+Recalled\b/i);                                    // "NutriBullet Blenders Recalled Due to ..."
+  const recalls = t.match(/^(.+?)\s+(?:Issues|Announces|Initiates|Expands)?\s*(?:a\s+)?(?:Voluntary\s+|Nationwide\s+|Allergy Alert and\s+|Allergy\s+)*(?:Recalls?|Alert)\s+(?:of|on|for)?\s*(.+?)(?:\s+(?:Because|Due to|Over|After|Following|for Possible|as a)\b|$)/i);
+  if (r.src === 'seat') what = t.replace(/^Child seat recall:\s*/i, '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).split(',')[0] + ' car seat';
+  else if (recalled && r.src === 'cpsc') { what = recalled[1]; }
+  else if (recalls) { who = recalls[1]; what = recalls[2]; }
+  if (!what && (r.src === 'fda' || r.src === 'fdadrug')) what = (r.products || t).replace(/\b(?:item|sku|product|code)\s*(?:#|no\.?|number)\s*:?\s*[\w-]+,?/gi,'').replace(/\b\d+\s*\/\s*\d+\s*(?:ct|count|pk|pack)\b,?/gi,'').replace(/^[\s,;:-]+/,'').split(/[;,(]|\bNet\b|\bNET\b|\d+(?:\.\d+)?\s?(?:oz|lb|g|ml|ct)\b/)[0];
+  if (!what && r.products) what = r.products.split(';')[0];
+  what = (what || t).replace(/^(?:about|approximately|nearly|over|more than)\s+[\d.,]+\s*(?:million|thousand)?\s+(?:of\s+)?/i,'').replace(/^over\s+[\w\s.,]+?\s+of\s+/i,'').replace(/^(?:certain|select|some)\s+/i,'').replace(/\s+/g,' ').trim();
+  if (what && !/[a-z]/.test(what)) what = what.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  who = who.replace(/,?\s+(?:dba|d\/b\/a)\s+.*$/i,'').replace(/,\s+of\s+.*$/i,'').replace(/\s*\([^)]*\)/g,'');
+  if (who && !/[a-z]/.test(who)) who = who.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  if (r.src === 'fda' && who && what.toLowerCase().startsWith(who.toLowerCase())) what = what.slice(who.length).replace(/^[:\s-]+/,'') || what;
+  const cut = s => s.length > 70 ? s.slice(0,68).replace(/\s+\S*$/,'') + '…' : s;
+  return { what: cut(what.charAt(0).toUpperCase() + what.slice(1)) || 'Recalled product', who: cut(who.replace(/,?\s+(?:Inc|LLC|Ltd|Co|Corp)\.?$/i,'')) };
+}
+const shortName = r => nameParts(r).what;
+function unitsNum(r){
+  const s = String(r.units||'').toLowerCase().replace(/,/g,''), m = s.match(/([\d.]+)\s*(million|thousand)?/);
+  return m ? +m[1] * (m[2]==='million' ? 1e6 : m[2]==='thousand' ? 1e3 : 1) : 0;
+}
+const fmtUnits = n => n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/,'') + ' million' : n >= 1e3 ? Math.round(n/1e3) + ',000' : String(n);
+const ageDays = r => (Date.now() - new Date(r.date+'T12:00:00')) / 864e5;
+const rel = r => { const d = Math.floor(ageDays(r)); return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 7 ? d+' days ago' : fmtDate(r.date); };
+
+/* "near me": FDA notices list the states a product was shipped to */
+const STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+let myState = lsGet('sigi-state', '');
+function soldNear(r){
+  if (!myState) return false;
+  if (r.src !== 'fda' && r.src !== 'fdadrug') return true;           // CPSC and NHTSA recalls are nationwide
+  const s = r.sold || '';
+  return /nation|all states|u\.?s\.?a?\.? wide|throughout the (u\.?s|united states)|all 50/i.test(s) || new RegExp(`\\b${myState}\\b`).test(s) || s.toLowerCase().includes(STATES[myState].toLowerCase());
+}
+
+/* recalls that match something in My stuff */
+let mineMatch = new Set();
+function computeMineMatch(){
+  mineMatch = new Set();
+  for (const it of items) if (it.kind !== 'car') for (const h of search(it.q || it.label, 4).hits) if (h.cov >= 0.6) mineMatch.add(h.r.id);
+}
+
+const FEEDS = [
+  { k:'all',  label:'All', test: () => true },
+  { k:'new',  label:'Just announced', test: r => r.src==='alert' || ageDays(r) < 7 },
+  ...CATS.filter(c => c.k !== 'other').map(c => ({ k:c.k, label:c.label, test: r => catOf(r) === c, d:c.d })),
+  { k:'near', label:'Sold near me', test: r => soldNear(r) && (r.src==='fda' || ageDays(r) < 60), near:true },
+  { k:'mine', label:'Matches my stuff', test: r => mineMatch.has(r.id), mine:true },
+];
+let feed = 'all', hzPick = null, shown = 24;
+function renderFilters(){
+  const vis = FEEDS.filter(f => (!f.near || myState) && (!f.mine || mineMatch.size));
+  if (!vis.some(f => f.k === feed)) feed = 'all';
+  $('#filters').innerHTML = vis.map(f => `<button class="chip ${f.d?'ichip':''}" aria-pressed="${f.k===feed}" data-feed="${f.k}">${f.d ? ico(f.d) : ''}${f.near ? 'Sold in '+myState : f.label}</button>`).join('');
+  $$('#filters [data-feed]').forEach(b => b.addEventListener('click', () => { feed = b.dataset.feed; shown = 24; renderLatest(); }));
+}
+function tileArt(r, big=false){
+  const h = hazardOf(r), c = catOf(r);
+  const photo = r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('photo');this.remove()">` : '';
+  const ex = photo && r.imgKind === 'example' ? `<span class="ex">Example photo</span>` : '';
+  return `<div class="art${photo ? ' photo' : ''}${photo && r.imgKind === 'example' ? ' example' : ''}" style="--hz:${h.color}">${ico(c.k === 'food' ? foodIcon(r) : c.d, big ? 1.4 : 1.6)}${photo}${ex}</div>`;
+}
+const hzChip = r => { const h = hazardOf(r); return `<span class="hz" style="--hz:${h.color}">${ico(h.d)}${h.label}</span>`; };
+function tile(r){
+  REC.set(r.id, r);
+  const badges = [ageDays(r) < 3 || r.src==='alert' ? '<span class="tb new">New</span>' : '', mineMatch.has(r.id) ? '<span class="tb mine">Matches your stuff</span>' : ''].join('');
+  return `<button class="tile" data-open="${esc(r.id)}" type="button">${tileArt(r)}<span class="tbadges">${badges}</span>
+    <span class="tbody">${hzChip(r)}<span class="tname">${esc(shortName(r))}</span><span class="tmeta">${esc(nameParts(r).who || SRC[r.src] || 'Recall')} · ${rel(r)}</span></span></button>`;
+}
+function weekCard(){
+  const wk = DATA.products.filter(r => r.src !== 'seat' && ageDays(r) < 7);
+  if (!wk.length) return '';
+  const counts = HZ.map(h => ({ h, n: wk.filter(r => hazardOf(r) === h).length })).filter(x => x.n).sort((a,b) => b.n - a.n);
+  const kids = wk.filter(r => catOf(r).k === 'kids').length, food = wk.filter(r => catOf(r).k === 'food').length;
+  const mine = wk.filter(r => mineMatch.has(r.id)).length;
+  return `<div class="week">
+    <div class="week-top"><div><span class="week-n">${wk.length}</span><span class="week-l">new recalls<br>in the last 7 days</span></div>
+      ${mine ? `<button class="week-alert" data-feedjump="mine">${mine} match${mine>1?'':'es'} your stuff</button>` : `<span class="week-ok">${ico('M20 6 9 17l-5-5',2.6)} Nothing you own</span>`}</div>
+    <div class="hzbar" aria-hidden="true">${counts.map(x => `<i style="flex:${x.n};--hz:${x.h.color}"></i>`).join('')}</div>
+    <div class="hzlegend">${counts.map(x => `<button class="hzl ${hzPick===x.h.k?'on':''}" data-hz="${x.h.k}" style="--hz:${x.h.color}">${ico(x.h.d)}${x.h.label} <b>${x.n}</b></button>`).join('')}</div>
+    <p class="week-sub">${food} food · ${kids} for kids · tap a risk to filter</p>
+  </div>`;
+}
+function featureCard(list){
+  const big = list.filter(r => ageDays(r) < 21 && unitsNum(r) >= 10000).sort((a,b) => unitsNum(b) - unitsNum(a))[0];
+  if (!big) return '';
+  REC.set(big.id, big);
+  return `<button class="feature" data-open="${esc(big.id)}" type="button">${tileArt(big, true)}
+    <span class="fbody"><span class="feyebrow">Biggest recall right now</span><span class="fname">${esc(shortName(big))}</span>${nameParts(big).who ? `<span class="hint">${esc(nameParts(big).who)}</span>` : ''}
+    <span class="funits">${fmtUnits(unitsNum(big))} units</span>${hzChip(big)}</span></button>`;
+}
+function renderLatest(){
+  if (!DATA) return;
+  computeMineMatch(); renderFilters();
+  const f = FEEDS.find(x => x.k === feed) || FEEDS[0];
+  let list = DATA.products.filter(f.test);
+  if (hzPick) list = list.filter(r => hazardOf(r).k === hzPick);
+  $('#lt-week').innerHTML = feed === 'all' ? weekCard() : '';
+  const feat = feed === 'all' && !hzPick ? featureCard(list) : '';
+  $('#lt-feature').innerHTML = feat;
+  const featId = feat && feat.match(/data-open="([^"]+)"/)[1];
+  const rest = list.filter(r => r.id !== featId);
+  $('#latest').innerHTML = rest.slice(0, shown).map(tile).join('') || `<div class="empty" style="grid-column:1/-1">No recalls here right now.${hzPick ? ' Try another risk type.' : ''}</div>`;
+  $('#more').hidden = rest.length <= shown;
+  $$('#lt-week [data-hz]').forEach(b => b.addEventListener('click', () => { hzPick = hzPick === b.dataset.hz ? null : b.dataset.hz; shown = 24; renderLatest(); }));
+  $$('#lt-week [data-feedjump]').forEach(b => b.addEventListener('click', () => { feed = b.dataset.feedjump; renderLatest(); }));
+}
+$('#more').addEventListener('click', () => { shown += 24; renderLatest(); });
+document.addEventListener('click', e => { const t = e.target.closest('[data-open]'); if (t) openRecall(REC.get(t.dataset.open)); });
+
+/* detail sheet */
+function openSheet(html){
+  const w = $('#sheet-wrap'); $('#sheet').innerHTML = `<div class="peek-grip"></div><button class="sheet-x" id="sheet-x" aria-label="Close">×</button>${html}`;
+  w.hidden = false; requestAnimationFrame(() => w.classList.add('open'));
+  $('#sheet-x').addEventListener('click', closeSheet); $('#sheet').scrollTop = 0;
+}
+function closeSheet(){ const w = $('#sheet-wrap'); w.classList.remove('open'); setTimeout(() => { if (!w.classList.contains('open')) w.hidden = true; }, 250); }
+$('#sheet-wrap').addEventListener('click', e => { if (e.target.id === 'sheet-wrap') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('#sheet-wrap').hidden) closeSheet(); });
+function openRecall(r){
+  if (!r) return;
+  const h = hazardOf(r), name = shortName(r), units = unitsNum(r);
+  openSheet(`<div class="sheet-art">${tileArt(r, true)}</div>
+    <div class="sheet-meta">${hzChip(r)}<span>${SRC[r.src]||'Recall'} · ${rel(r)}</span></div>
+    <h2 class="sheet-h">${esc(name)}</h2>
+    ${nameParts(r).who ? `<p class="hint">From ${esc(nameParts(r).who)}</p>` : ''}
+    <div class="facts">
+      ${units ? `<div><b>${fmtUnits(units)}</b><span>units</span></div>` : ''}
+      <div><b>${fmtDate(r.date)}</b><span>announced</span></div>
+      ${soldNear(r) && (r.src==='fda'||r.src==='fdadrug') ? `<div><b>${myState}</b><span>sold in your state</span></div>` : ''}
+    </div>
+    ${r.hazard ? `<div class="sheet-block risk" style="--hz:${h.color}"><b>The risk</b><p>${esc(r.hazard)}</p></div>` : ''}
+    ${r.remedy ? `<div class="sheet-block"><b>What to do</b><p>${esc(r.remedy)}</p></div>` : ''}
+    ${r.model ? `<div class="sheet-block"><b>${r.src==='fda'?'Lot codes and dates':'Models'}</b><p>${esc(r.model)}</p></div>` : ''}
+    ${r.sold ? `<div class="sheet-block"><b>${r.src==='fda'?'Shipped to':'Sold at'}</b><p>${esc(r.sold)}</p></div>` : ''}
+    <p class="fine-l">${esc(r.title)}</p>
+    <div class="sheet-btns">
+      <button class="btn" id="sh-have">I have this</button>
+      <button class="btn ghost" id="sh-share">${SHARE_ICON} Share</button>
+      ${r.url ? `<a class="btn ghost" href="${esc(r.url)}" target="_blank" rel="noopener">Official notice ↗</a>` : ''}
+    </div>`);
+  $('#sh-share').addEventListener('click', () => share(recallShareText(r), r.title));
+  $('#sh-have').addEventListener('click', () => { addItem({ kind:'product', label: name.slice(0,120), q: name.slice(0,200) }); closeSheet(); });
+}
+
+/* ================= trends dashboard ================= */
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monthKey = d => d.slice(0,7);
+const monthLabel = k => `${MON[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
+const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
+const niceMax = v => { if (v <= 5) return 5; const p = Math.pow(10, Math.floor(Math.log10(v))); return [1,2,2.5,5,10].map(m => m*p).find(m => m >= v); };
+const fmtN = n => n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/,'') + 'M' : n >= 1e4 ? Math.round(n/1e3) + 'K' : n.toLocaleString();
+const TILE = { AK:[0,0],ME:[10,0],WI:[5,1],VT:[9,1],NH:[10,1],WA:[0,2],ID:[1,2],MT:[2,2],ND:[3,2],MN:[4,2],IL:[5,2],MI:[6,2],NY:[8,2],MA:[9,2],
+  OR:[0,3],NV:[1,3],WY:[2,3],SD:[3,3],IA:[4,3],IN:[5,3],OH:[6,3],PA:[7,3],NJ:[8,3],CT:[9,3],RI:[10,3],
+  CA:[0,4],UT:[1,4],CO:[2,4],NE:[3,4],MO:[4,4],KY:[5,4],WV:[6,4],VA:[7,4],MD:[8,4],DE:[9,4],
+  AZ:[1,5],NM:[2,5],KS:[3,5],AR:[4,5],TN:[5,5],NC:[6,5],SC:[7,5],DC:[8,5], OK:[3,6],LA:[4,6],MS:[5,6],AL:[6,6],GA:[7,6], HI:[0,7],TX:[3,7],FL:[8,7] };
+function statesOf(r){
+  const s = r.sold || '';
+  if (/nation|all states|u\.?s\.?a?\.? ?wide|throughout the (u\.?s|united states)|all 50/i.test(s)) return 'ALL';
+  const out = new Set(), lower = s.toLowerCase(), codes = (s.match(/\b[A-Z]{2}\b/g) || []).length >= 2;
+  for (const [k, v] of Object.entries(STATES)) if (lower.includes(v.toLowerCase()) || (codes && new RegExp(`\\b${k}\\b`).test(s))) out.add(k);
+  return out;
+}
+let carTrendsP = null, trendsBuilt = 0;
+const tipBox = () => $('#viz-tip') || document.body.appendChild(Object.assign(document.createElement('div'), { id:'viz-tip', className:'viz-tip', role:'status' }));
+document.addEventListener('pointerover', e => {
+  const t = e.target.closest('[data-tip]'); const tip = tipBox();
+  if (!t){ tip.hidden = true; return; }
+  tip.innerHTML = t.dataset.tip; tip.hidden = false;
+  const r = t.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width/2 - w/2)) + 'px';
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + 'px';
+});
+document.addEventListener('scroll', () => { const t = $('#viz-tip'); if (t) t.hidden = true; }, true);
+
+/* stacked monthly bars: one axis, thin bars, 2px gap between segments, legend above */
+function monthBars(months, series, { h = 190 } = {}){
+  const w = Math.max(300, ($('#trends').clientWidth || 360) - 30), l = 34, r = 6, t = 8, b = 24, iw = w - l - r, ih = h - t - b;
+  const totals = months.map(m => series.reduce((a, s) => a + (s.data[m] || 0), 0));
+  const max = niceMax(Math.max(1, ...totals)), y = v => t + ih - v / max * ih;
+  const slot = iw / months.length, bw = Math.max(3, Math.min(18, slot - 3));
+  let g = `<line class="ax" x1="${l}" x2="${w-r}" y1="${y(0)}" y2="${y(0)}"/>`;
+  for (const v of [max/2, max]) g += `<line class="grid" x1="${l}" x2="${w-r}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${l-6}" y="${y(v)+4}" text-anchor="end">${fmtN(v)}</text>`;
+  g += `<text class="tick" x="${l-6}" y="${y(0)+4}" text-anchor="end">0</text>`;
+  months.forEach((m, i) => {
+    const x = l + i*slot + (slot - bw)/2; let base = 0;
+    series.forEach((s, si) => {
+      const v = s.data[m] || 0; if (!v) return;
+      const y1 = y(base + v), y0 = y(base) - (base ? 2 : 0), hh = Math.max(1, y0 - y1);
+      const top = si === series.length - 1 || !series.slice(si+1).some(n => n.data[m]);
+      g += top ? `<path fill="var(${s.color})" d="M${x},${y0} V${y1+3} q0,-3 3,-3 h${bw-6} q3,0 3,3 V${y0} z"/>` : `<rect fill="var(${s.color})" x="${x}" y="${y1}" width="${bw}" height="${hh}"/>`;
+      base += v;
+    });
+    const lbl = m.endsWith('-01') ? m.slice(0,4) : (i % 3 === 0 ? MON[+m.slice(5,7)-1] : '');
+    if (lbl) g += `<text class="tick${m.endsWith('-01') ? ' yr' : ''}" x="${l + i*slot + slot/2}" y="${h-6}" text-anchor="middle">${lbl}</text>`;
+    g += `<rect class="hit" x="${l + i*slot}" y="${t}" width="${slot}" height="${ih}" data-tip="<b>${monthLabel(m)}</b>${series.map(s => `<br><i style='background:var(${s.color})'></i>${s.name}: ${(s.data[m]||0).toLocaleString()}`).join('')}"/>`;
+  });
+  return `<svg class="viz" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Recalls per month">${g}</svg>`;
+}
+function legend(series){ return series.length < 2 ? '' : `<div class="legend">${series.map(s => `<span><i style="background:var(${s.color})"></i>${s.name}</span>`).join('')}</div>`; }
+function hbars(rows, { fmt = v => v.toLocaleString(), note } = {}){
+  const max = Math.max(1, ...rows.map(r => r.v));
+  return `<div class="hbars">${rows.map(r => `<div class="hb" data-tip="<b>${esc(r.label)}</b><br>${fmt(r.v)}${r.tip ? '<br>'+r.tip : ''}">
+    <span class="hb-l">${r.icon || ''}${esc(r.label)}</span><span class="hb-t"><i style="width:${Math.max(2, r.v/max*100)}%"></i></span><span class="hb-v">${fmt(r.v)}${r.delta != null ? ` <em class="${r.delta > 0 ? 'up' : r.delta < 0 ? 'down' : ''}">${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : ''}${Math.abs(r.delta)}%</em>` : ''}</span></div>`).join('')}</div>${note ? `<p class="fine-l">${note}</p>` : ''}`;
+}
+function table(head, rows){ return `<div class="tbl-wrap" hidden><table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+function card(title, sub, body, tbl=''){ return `<section class="chart-card"><div class="cc-head"><div><h3 class="cc-t">${title}</h3>${sub ? `<p class="cc-s">${sub}</p>` : ''}</div>${tbl ? '<button class="link-btn tbl-btn" type="button">Table</button>' : ''}</div>${body}${tbl}</section>`; }
+const seqStep = (v, max) => !v ? 0 : Math.min(5, 1 + Math.floor(v / max * 4.999));
+
+async function renderTrends(force=false){
+  if (!DATA) return;
+  if (!force && trendsBuilt === DATA.products.length && $('#trends .chart-card')) return;
+  trendsBuilt = DATA.products.length;
+  const now = new Date(), P = DATA.products.filter(r => r.src === 'cpsc' || r.src === 'fda');
+  const months = []; for (let i = 23; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }
+  const count = (list, key) => list.reduce((o, r) => (o[key(r)] = (o[key(r)] || 0) + 1, o), {});
+  const by = { cpsc: count(P.filter(r => r.src === 'cpsc'), r => monthKey(r.date)), fda: count(P.filter(r => r.src === 'fda'), r => monthKey(r.date)) };
+  const inDays = (r, a, b=0) => { const d = ageDays(r); return d >= b && d < a; };
+  const last30 = P.filter(r => inDays(r, 30)).length, prev30 = P.filter(r => inDays(r, 60, 30)).length;
+  const yr = P.filter(r => inDays(r, 365)), prevYr = P.filter(r => inDays(r, 730, 365));
+  const units = yr.filter(r => r.src === 'cpsc').reduce((a, r) => a + unitsNum(r), 0);
+  const hz = HZ.map(h => ({ h, v: yr.filter(r => hazardOf(r) === h).length, p: prevYr.filter(r => hazardOf(r) === h).length })).filter(x => x.v).sort((a,b) => b.v - a.v);
+  const topHz = hz[0];
+
+  carTrendsP ||= fetch('/api/trends/vehicles').then(r => r.ok ? r.json() : null).catch(() => null);
+  const cars = await carTrendsP;
+
+  // insights, written from the numbers
+  const insights = [];
+  const rising = hz.filter(x => x.p >= 5).map(x => ({ ...x, d: pct(x.v, x.p) })).sort((a,b) => b.d - a.d)[0];
+  if (rising && rising.d > 10) insights.push({ icon: rising.h.d, color: rising.h.color, text: `<b>${rising.h.label}</b> recalls are up <b>${rising.d}%</b> on the year before.` });
+  const wd = [0,0,0,0,0,0,0]; yr.forEach(r => wd[new Date(r.date+'T12:00:00').getDay()]++);
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], busiest = wd.indexOf(Math.max(...wd));
+  insights.push({ icon:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', color:'#257de0', text: `<b>${days[busiest]}</b> is the busiest day for new recalls. ${Math.round(wd[busiest] / Math.max(1, yr.length) * 100)}% are announced that day.` });
+  const allergen = yr.filter(r => r.src === 'fda' && hazardOf(r).k === 'allergen').length, foodYr = yr.filter(r => r.src === 'fda').length;
+  if (foodYr) insights.push({ icon: HZ.find(h => h.k==='allergen').d, color:'#C2410C', text: `<b>${Math.round(allergen / foodYr * 100)}%</b> of serious food recalls are for allergens that weren\u2019t on the label.` });
+  const kids = yr.filter(r => catOf(r).k === 'kids').length;
+  if (kids) insights.push({ icon: CATS[0].d, color:'#7B5EA7', text: `<b>${kids}</b> recalls in the last year were for kids\u2019 and baby products. That\u2019s about ${(kids/52).toFixed(1)} a week.` });
+  if (myState){ const n = yr.filter(r => r.src === 'fda' && (statesOf(r) === 'ALL' || statesOf(r).has?.(myState))).length; insights.push({ icon:'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5', color:'#00b894', text: `<b>${n}</b> serious food recalls in the last year reached <b>${STATES[myState]}</b>.` }); }
+
+  // state map
+  const stateN = Object.fromEntries(Object.keys(TILE).map(k => [k, 0]));
+  yr.filter(r => r.src === 'fda').forEach(r => { const s = statesOf(r); if (s === 'ALL') Object.keys(stateN).forEach(k => stateN[k]++); else s.forEach(k => { if (k in stateN) stateN[k]++; }); });
+  const sMax = Math.max(1, ...Object.values(stateN)), cw = Math.min(34, (($('#trends').clientWidth || 360) - 34) / 11);
+  const map = `<svg class="viz" viewBox="0 0 ${cw*11} ${cw*8}" width="100%" role="img" aria-label="Food recalls by state">${Object.entries(TILE).map(([k,[c,r]]) =>
+    `<g data-tip="<b>${STATES[k]}</b><br>${stateN[k]} serious food recalls"><rect class="tilecell s${seqStep(stateN[k], sMax)}${k===myState?' me':''}" x="${c*cw+1}" y="${r*cw+1}" width="${cw-2}" height="${cw-2}" rx="4"/><text class="tilelbl s${seqStep(stateN[k], sMax)}" x="${c*cw+cw/2}" y="${r*cw+cw/2+4}" text-anchor="middle">${k}</text></g>`).join('')}</svg>
+    <div class="seq-key"><span>Fewer</span>${[1,2,3,4,5].map(i => `<i class="s${i}"></i>`).join('')}<span>More</span></div>`;
+
+  // calendar heatmap, last 26 weeks
+  const dayN = count(DATA.products.filter(r => r.src !== 'seat' && ageDays(r) < 190), r => r.date);
+  const start = new Date(now); start.setDate(start.getDate() - 7*26 - start.getDay());
+  const hw = Math.max(300, ($('#trends').clientWidth || 360) - 30), cs = Math.min(16, (hw - 24) / 27);
+  const dv = Object.values(dayN).sort((a,b) => a-b), hMax = Math.max(2, dv[Math.floor(dv.length * 0.9)] || 1); let heat = '';
+  for (let i = 0; i < 27*7; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i); if (d > now) break;
+    const k = d.toISOString().slice(0,10), v = dayN[k] || 0, col = Math.floor(i/7), row = d.getDay();
+    if (d.getDate() <= 7 && row === 0) heat += `<text class="tick" x="${22 + col*cs}" y="9">${MON[d.getMonth()]}</text>`;
+    heat += `<rect class="heat s${seqStep(v, hMax)}" x="${22 + col*cs}" y="${14 + row*cs}" width="${cs-2}" height="${cs-2}" rx="2" data-tip="<b>${fmtDate(k)}</b><br>${v} recall${v===1?'':'s'}"/>`;
+  }
+  ['S','M','T','W','T','F','S'].forEach((d,i) => { if (i % 2) heat += `<text class="tick" x="0" y="${14 + i*cs + cs*0.7}">${d}</text>`; });
+
+  // companies
+  const firms = {}; yr.forEach(r => { const n = nameParts(r).who; if (n) firms[n] = (firms[n] || 0) + 1; });
+  const topFirms = Object.entries(firms).sort((a,b) => b[1]-a[1]).slice(0,8).map(([label, v]) => ({ label, v }));
+
+  const series = [{ name:'Products (CPSC)', color:'--s1', data: by.cpsc }, { name:'Food (FDA, serious)', color:'--s2', data: by.fda }];
+  const carSeries = cars ? [{ name:'Vehicle recalls', color:'--s1', data: cars.byMonth }] : null;
+  const ups = pct(last30, prev30);
+
+  $('#trends').innerHTML = `
+    <div class="tstats">
+      <div class="tstat"><span class="ts-l">Last 30 days</span><b>${last30}</b><span class="ts-d ${ups > 0 ? 'up' : ups < 0 ? 'down' : ''}">${ups == null ? '' : `${ups > 0 ? '▲' : ups < 0 ? '▼' : ''} ${Math.abs(ups)}% vs prior 30`}</span></div>
+      <div class="tstat"><span class="ts-l">Units recalled, 12 mo</span><b>${fmtN(units)}</b><span class="ts-d">consumer products</span></div>
+      <div class="tstat"><span class="ts-l">Top risk this year</span><b class="ts-hz" style="--hz:${topHz?.h.color}">${topHz ? topHz.h.label : '—'}</b><span class="ts-d">${topHz ? Math.round(topHz.v / yr.length * 100) + '% of recalls' : ''}</span></div>
+      <div class="tstat"><span class="ts-l">Vehicle recalls, 12 mo</span><b>${cars ? cars.total12.toLocaleString() : '—'}</b><span class="ts-d">by make and model year</span></div>
+    </div>
+    <div class="insights">${insights.map(x => `<div class="insight" style="--hz:${x.color}">${ico(x.icon)}<p>${x.text}</p></div>`).join('')}</div>
+    ${card('Recalls per month', 'The last 24 months', legend(series) + monthBars(months, series),
+      table(['Month', 'Products', 'Food'], months.slice().reverse().map(m => [monthLabel(m), by.cpsc[m]||0, by.fda[m]||0])))}
+    ${card('Why things get recalled', 'Last 12 months, with the change from the year before', hbars(hz.map(x => ({ label:x.h.label, v:x.v, delta: pct(x.v, x.p), icon: `<span class="hb-ic" style="color:${x.h.color}">${ico(x.h.d)}</span>`, tip:`${x.p} the year before` }))),
+      table(['Risk','Last 12 months','Year before'], hz.map(x => [x.h.label, x.v, x.p])))}
+    ${card('Recall calendar', 'Each square is a day. Darker means more recalls were announced.', `<svg class="viz" viewBox="0 0 ${22 + 27*cs} ${14 + 7*cs}" width="100%" role="img" aria-label="Recalls per day">${heat}</svg><div class="seq-key"><span>None</span>${[1,2,3,4,5].map(i => `<i class="s${i}"></i>`).join('')}<span>Most</span></div>`)}
+    ${card('Food recalls by state', `Serious (Class I) FDA recalls shipped to each state in the last 12 months${myState ? `. ${STATES[myState]} is outlined.` : '. Set your state in Account to highlight it.'}`, map,
+      table(['State','Recalls'], Object.entries(stateN).sort((a,b) => b[1]-a[1]).map(([k,v]) => [STATES[k], v])))}
+    ${card('Companies with the most recalls', 'Last 12 months', hbars(topFirms), table(['Company','Recalls'], topFirms.map(f => [esc(f.label), f.v])))}
+    ${cars ? card('Vehicle recalls per month', 'NHTSA recall campaigns, model years 2012 and newer', monthBars(months, carSeries, { h: 160 }), table(['Month','Campaigns'], months.slice().reverse().map(m => [monthLabel(m), cars.byMonth[m]||0]))) : ''}
+    ${cars ? card('Vehicle recalls by brand', 'Recalls in the last 12 months that reach each brand', hbars(cars.byMake.slice(0,10).map(([m, v]) => ({ label: titleCase(m), v }))), table(['Brand','Recalls'], cars.byMake.map(([m,v]) => [titleCase(m), v]))) : ''}
+    <p class="fine-l">Counts come from SiGi\u2019s recall data: CPSC consumer product recalls and FDA Class I food recalls from the last two years, plus NHTSA vehicle recalls. A recall that covers several states or models counts once in each.</p>`;
+  $$('#trends .tbl-btn').forEach(b => b.addEventListener('click', () => { const w = b.closest('.chart-card').querySelector('.tbl-wrap'); w.hidden = !w.hidden; b.textContent = w.hidden ? 'Table' : 'Chart'; b.closest('.chart-card').classList.toggle('as-table', !w.hidden); }));
+}
+let trendsResizeT = 0;
+addEventListener('resize', () => { clearTimeout(trendsResizeT); trendsResizeT = setTimeout(() => { if (!$('#p-trends').hidden) renderTrends(true); }, 250); });
+
+/* ================= account ================= */
+function renderAccount(){
+  if (!ME) return;
+  $('#st-watch').textContent = items.length;
+  const flagged = statusCache.filter(s=>s.v!=='get').length;
+  $('#st-flag').textContent = flagged; $('#st-flag-box').classList.toggle('alert', flagged>0);
+  $('#st-checks').textContent = checks.length;
+  const el = $('#history');
+  if (!checks.length){ el.innerHTML = `<div><span class="hint">Your checks will show up here.</span></div>`; return; }
+  el.innerHTML = '';
+  checks.slice(0,8).forEach(h => {
+    const b = document.createElement('button'); b.className='hist';
+    b.innerHTML = `<span class="l"><span class="dot ${(VERD[h.verdict]||VERD.get)[1]}"></span><span></span></span><span class="w"></span>`;
+    b.querySelector('.l span:last-child').textContent = h.label;
+    b.querySelector('.w').textContent = ago(h.at);
+    b.addEventListener('click', () => openEntry(h));
+    el.appendChild(b);
+  });
+}
+$('#clear-hist').addEventListener('click', async () => {
+  if (!checks.length) return;
+  try { await store.clearChecks(); toast('Recent checks cleared'); } catch(e){ toast('Couldn’t clear them. Try again.'); }
+});
+
+/* ================= tabs ================= */
+function show(p){
+  $$('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.p===p));
+  ['check','mine','latest','trends','account'].forEach(x => $('#p-'+x).hidden = x!==p);
+  $('#main').scrollTop = 0;
+  try { history.replaceState(null,'','#'+p); } catch(e){}
+  if (p==='latest') renderLatest();
+  if (p==='trends') renderTrends();
+}
+$$('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.p)));
+function setMode(m){
+  $('#mode-prod').setAttribute('aria-pressed', m==='prod'); $('#mode-car').setAttribute('aria-pressed', m==='car');
+  $('#prod-form').hidden = m!=='prod'; $('#car-form').hidden = m!=='car'; $('#result').innerHTML='';
+}
+$('#mode-prod').addEventListener('click', ()=>setMode('prod'));
+$('#mode-car').addEventListener('click', ()=>setMode('car'));
+$('#qform').addEventListener('submit', e => { e.preventDefault(); runCheck($('#q').value); });
+
+const EX = ['Graco Milestone','DREO space heater','baby walker','e-bike','2021 Honda Accord'];
+$('#examples').innerHTML = '<span class="hint" style="align-self:center">Try:</span>' + EX.map(x=>`<button class="chip" type="button">${x}</button>`).join('');
+$('#examples').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+  const t=b.textContent;
+  if (t==='2021 Honda Accord'){ pickCar('HONDA','ACCORD','2021'); runCar('HONDA','ACCORD','2021'); return; }
+  $('#q').value=t; runCheck(t);
+}));
+
+/* ================= version and updates ================= */
+const SIGI_VERSION = '1.0.2';
+const CHANGES = {
+  '1.0.2': [
+    'Pull down on any tab to refresh recalls (and pick up a new app version)',
+    'Full sign-in: create an account with email and password, reset a forgotten password, sign-in links, and optional Google sign-in',
+    'Account settings: change your name, email or password, sign out everywhere, or delete your account',
+    'Every recall now has a picture: real product photos where the notice has one, and a labeled example photo otherwise',
+    'Car checks show a photo of the model',
+    'New Trends tab: recalls per month, the top risks, a recall calendar, a state map, the companies and car brands with the most recalls, and quick facts',
+  ],
+  '1.0.1': [
+    'Interactive scanner: results pop up right in the camera, with a Shopping trip mode for scanning item after item',
+    'Different sounds for a safe item and a recalled one, plus pinch to zoom, tap to focus and flashlight hints',
+    'Deeper barcode checks: SiGi now asks up to 7 sources, learns which company owns a barcode, and searches each brand\u2019s full recall history',
+    'A new Latest tab with pictures, risk icons, a weekly summary and the biggest recall right now',
+    'Sold near me: pick your state to see food recalls shipped there',
+    'Version number and updates in the Account tab',
+  ],
+};
+const verNum = v => String(v||'0.0.0').split('.').map(Number);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++){ if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
+let liveVersion = SIGI_VERSION;
+async function checkUpdate(manual=false){
+  try {
+    const r = await fetch('/api/version', { cache:'no-store' });
+    const d = await r.json();
+    liveVersion = d.version || SIGI_VERSION;
+    const old = /^\/v\//.test(location.pathname);
+    if (newer(liveVersion, SIGI_VERSION) || old){
+      $('#update-bar').hidden = false;
+      $('#update-text').textContent = old ? `You\u2019re viewing an older version (v${SIGI_VERSION}).` : `SiGi v${liveVersion} is ready.`;
+      $('#upd-status').textContent = `v${liveVersion} available`;
+    } else {
+      $('#update-bar').hidden = true;
+      $('#upd-status').textContent = 'You\u2019re up to date';
+      if (manual) toast(`You\u2019re on the latest version, v${SIGI_VERSION}`);
+    }
+  } catch(e){ if (manual) toast('Couldn\u2019t check for updates. Try again in a moment.'); }
+}
+$('#update-go').addEventListener('click', () => location.replace('/?v=' + encodeURIComponent(liveVersion)));
+$('#upd-check').addEventListener('click', () => { $('#upd-status').textContent = 'Checking…'; checkUpdate(true); });
+function showWhatsNew(){
+  const vs = Object.keys(CHANGES).sort((a,b) => newer(a,b) ? -1 : 1);
+  openSheet(`<h2 class="sheet-h">What\u2019s new in SiGi</h2>${vs.map(v => `<div class="sheet-block"><b>Version ${v}${v===SIGI_VERSION?' (this one)':''}</b><ul class="news">${CHANGES[v].map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>`).join('')}`);
+}
+$('#whats-new').addEventListener('click', showWhatsNew);
+$$('.app-ver').forEach(el => el.textContent = 'v' + SIGI_VERSION);
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 10*60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+function announceUpdate(){
+  const seen = lsGet('sigi-seen-version', null);
+  lsSet('sigi-seen-version', SIGI_VERSION);
+  if (seen && newer(SIGI_VERSION, seen) && CHANGES[SIGI_VERSION]) setTimeout(() => { toast(`Updated to v${SIGI_VERSION}. See what\u2019s new in Account.`); }, 1200);
+}
+/* your state, for "Sold near me" */
+$('#state-pick').innerHTML = '<option value="">Not set</option>' + Object.entries(STATES).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+$('#state-pick').value = myState;
+$('#state-pick').addEventListener('change', e => { myState = e.target.value; lsSet('sigi-state', myState); feed = myState ? 'near' : 'all'; renderLatest(); toast(myState ? `Showing recalls sold in ${STATES[myState]} under Latest` : 'State cleared'); });
+
+/* ================= pull to refresh ================= */
+const PTR = { y0:null, dy:0, busy:false, armed:false };
+const ptr = $('#ptr'), mainEl = $('#main');
+function ptrPaint(){
+  const d = Math.min(PTR.dy * 0.5, 96);
+  ptr.style.transform = `translate(-50%, ${d - 56}px)`; ptr.style.opacity = Math.min(1, d / 50);
+  $('#ptr-ic').style.transform = `rotate(${PTR.armed ? 180 : Math.min(170, d * 2.4)}deg)`;
+  $('#ptr-t').textContent = PTR.armed ? 'Release to refresh' : 'Pull to refresh';
+}
+mainEl.addEventListener('touchstart', e => { if (!PTR.busy && mainEl.scrollTop <= 0 && e.touches.length === 1) { PTR.y0 = e.touches[0].clientY; PTR.dy = 0; } }, { passive:true });
+mainEl.addEventListener('touchmove', e => {
+  if (PTR.y0 === null) return;
+  PTR.dy = e.touches[0].clientY - PTR.y0;
+  if (PTR.dy <= 0 || mainEl.scrollTop > 0){ PTR.dy = 0; ptrReset(); return; }
+  e.preventDefault();                        // stop the page bouncing while we pull
+  PTR.armed = PTR.dy * 0.5 > 64; ptr.classList.add('pulling'); ptrPaint();
+}, { passive:false });
+mainEl.addEventListener('touchend', () => { if (PTR.y0 === null) return; PTR.y0 = null; if (PTR.armed) refreshAll(); else ptrReset(); });
+function ptrReset(){ ptr.classList.remove('pulling','busy'); ptr.style.transform = ''; ptr.style.opacity = ''; PTR.armed = false; }
+async function refreshAll(){
+  if (PTR.busy) return; PTR.busy = true;
+  ptr.classList.add('busy'); ptr.classList.remove('pulling'); ptr.style.transform = 'translate(-50%, 12px)'; ptr.style.opacity = 1;
+  $('#ptr-t').textContent = 'Checking for new recalls…'; buzz(15);
+  const t0 = Date.now(); let added = 0, msg = '';
+  try {
+    await checkUpdate();
+    if (newer(liveVersion, SIGI_VERSION)){ $('#ptr-t').textContent = `Updating to v${liveVersion}…`; setTimeout(() => location.replace('/?v=' + encodeURIComponent(liveVersion)), 500); return; }
+    dataFetchedAt = 0; added = await loadData(); showFresh();
+    await store?.reload?.();
+    const tab = $$('.tab').find(t => t.getAttribute('aria-selected') === 'true')?.dataset.p;
+    if (tab === 'latest') renderLatest(); else if (tab === 'mine') renderMine(); else if (tab === 'trends') renderTrends(true);
+    msg = added ? `${added} new recall${added>1?'s':''} just came in` : 'You\u2019re up to date';
+  } catch(e){ msg = 'Couldn\u2019t refresh. Check your connection.'; }
+  await new Promise(r => setTimeout(r, Math.max(0, 700 - (Date.now() - t0))));
+  PTR.busy = false; ptrReset(); toast(msg);
+}
+document.addEventListener('click', e => { if (e.target.closest('.fresh')) refreshAll(); });
+
+/* ================= live data ================= */
+let dataFetchedAt = 0;
+async function loadData(){
+  const r = await fetch('data/data.json', { cache:'no-cache' });
+  if (!r.ok) throw new Error('data');
+  const d = await r.json();
+  const changed = !DATA || d.asOf !== DATA.asOf;
+  const oldIds = DATA ? new Set(DATA.products.map(x => x.id)) : null;
+  dataFetchedAt = Date.now();
+  if (!changed) return 0;
+  DATA = d; buildIndex();
+  return oldIds ? d.products.filter(x => !oldIds.has(x.id)).length : 0;
+}
+function showFresh(){
+  if (!DATA) return;
+  const t = DATA.asOf.length > 10 ? since(DATA.asOf) : fmtDate(DATA.asOf);
+  const live = DATA.asOf.length > 10 && (Date.now() - new Date(DATA.asOf)) < 2*3600000;
+  const html = `${live ? '<span class="live-dot"></span>Live' : 'Recall data'} · updated ${t}`;
+  $$('.fresh').forEach(el => el.innerHTML = html);
+  $('#d-asof').textContent = DATA.asOf.length > 10 ? new Date(DATA.asOf).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : fmtDate(DATA.asOf);
+}
+async function refreshData(){
+  if (document.hidden || Date.now() - dataFetchedAt < 5*60000) { showFresh(); return; }
+  try {
+    const added = await loadData();
+    showFresh();
+    if (added){ renderLatest(); renderMine(); toast(`${added} new recall${added>1?'s':''} just came in`); }
+  } catch(e){}
+}
+setInterval(refreshData, 60000);
+document.addEventListener('visibilitychange', refreshData);
+
+/* ================= boot ================= */
+async function boot(){
+  try { CONFIG = await (await fetch('/api/config')).json(); } catch(e){ CONFIG = {}; }
+  if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey && window.supabase){
+    sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
+  } else {
+    $('#auth-card').hidden = true; $('#auth-or').hidden = true;
+    $('#auth-fine').textContent = 'Sign-in isn’t set up on this server yet, so lists stay on this device.';
+  }
+  setAuthTab('in');
+  try { await loadData(); }
+  catch(e){ $('#auth-fine').textContent = 'Couldn’t load the recall list. Reload to try again.'; return; }
+  opt($('#mk'), Object.keys(DATA.makes).sort(), 'Make');
+  const nCars = Object.keys(DATA.makes).length;
+  $('#proof').innerHTML = `<div><b>${DATA.products.filter(r=>r.src==='cpsc').length.toLocaleString()}</b>product recalls</div><div><b>${DATA.products.filter(r=>r.src!=='cpsc').length.toLocaleString()}</b>food &amp; seat</div><div><b>${nCars}</b>vehicle makes</div>`;
+  showFresh();
+  $('#d-prod').textContent = DATA.products.length.toLocaleString() + ' since ' + fmtDate(DATA.products[DATA.products.length-1].date);
+  $('#d-makes').textContent = nCars + ' makes · 2012–' + (new Date(DATA.asOf).getFullYear()+1);
+  renderLatest(); checkUpdate(); announceUpdate();
+  $('#q').value='DREO space heater'; runCheck('DREO space heater', {log:false});
+
+  if (sb){
+    const recovering = /type=recovery/.test(location.hash);
+    sb.auth.onAuthStateChange((evt, s) => {
+      if (evt==='PASSWORD_RECOVERY') { showNewPassword(); return; }
+      if (evt==='SIGNED_IN' && s && ME?.id !== s.user.id && $('#newpass-form').hidden) { lsSet('sigi-guest-mode', null); enterAs(s); }
+      if (evt==='USER_UPDATED' && s && ME?.mode==='user') { ME.email = s.user.email; ME.name = s.user.user_metadata?.full_name || ME.name; paintProfile(); }
+      if (evt==='SIGNED_OUT' && ME?.mode==='user') showAuth();
+    });
+    const { data: { session } } = await sb.auth.getSession();
+    if (recovering) showNewPassword();
+    else if (session) { if (ME?.id !== session.user.id) await enterAs(session); }
+    else if (lsGet('sigi-guest-mode', false)) await enterAs(null);
+  } else if (lsGet('sigi-guest-mode', false)) await enterAs(null);
+}
+boot();
+})();
+
+</script>
+</body>
+</html>
